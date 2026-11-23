@@ -7,7 +7,7 @@
 <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
     <application
         android:usesCleartextTraffic="true"
-        android:label="bank_sampah"
+        android:label="Gemi"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity

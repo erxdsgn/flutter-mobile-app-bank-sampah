@@ -1,7 +1,8 @@
-import 'package:flutter/material.dart';
 import 'package:device_calendar/device_calendar.dart';
-import 'package:timezone/timezone.dart' as tz;
+import 'package:fluentui_system_icons/fluentui_system_icons.dart';
+import 'package:flutter/material.dart';
 import 'package:timezone/data/latest.dart' as tz_data;
+import 'package:timezone/timezone.dart' as tz;
 
 import '../../core/app_colors.dart';
 import '../../models/jadwal_setoran_model.dart';
@@ -39,7 +40,7 @@ class _JadwalSetoranPageState extends State<JadwalSetoranPage> {
 
   /// Mengambil data dari Backend Laravel & mengurutkan:
   /// - Sesi aktif: diurutkan dari tanggal paling dekat ke mendatang
-  /// - Sesi selesai: dipindahkan ke paling bawah
+  /// - Sesi selesai: dipindahkan ke paling bawah sebagai riwayat
   Future<void> _fetchScheduleData() async {
     try {
       final data = await _service.getJadwalSetoran();
@@ -55,14 +56,8 @@ class _JadwalSetoranPageState extends State<JadwalSetoranPage> {
         setState(() {
           _monthlySessions = sortedData;
           _isLoading = false;
-
-          if (_monthlySessions.isNotEmpty) {
-            final activeSession = _monthlySessions.firstWhere(
-              (s) => !s.isCompleted,
-              orElse: () => _monthlySessions.first,
-            );
-            _selectedSessionId = activeSession.id;
-          }
+          _selectedSessionId =
+              activeSessions.isNotEmpty ? activeSessions.first.id : null;
         });
       }
     } catch (e) {
@@ -78,11 +73,14 @@ class _JadwalSetoranPageState extends State<JadwalSetoranPage> {
     }
   }
 
+  /// Hanya mengembalikan sesi yang BELUM selesai (aktif / mendatang).
+  /// Jika semua jadwal sudah terlewat, bernilai null.
   JadwalSetoran? get _activeSession {
-    if (_monthlySessions.isEmpty) return null;
-    return _monthlySessions.firstWhere(
+    final activeList = _monthlySessions.where((s) => !s.isCompleted).toList();
+    if (activeList.isEmpty) return null;
+    return activeList.firstWhere(
       (s) => s.id == _selectedSessionId,
-      orElse: () => _monthlySessions.first,
+      orElse: () => activeList.first,
     );
   }
 
@@ -250,79 +248,220 @@ class _JadwalSetoranPageState extends State<JadwalSetoranPage> {
 
   @override
   Widget build(BuildContext context) {
+    final activeSession = _activeSession;
+
     return Scaffold(
       backgroundColor: AppColors.surfaceGrey,
       appBar: const PrimaryAppBar(title: 'Jadwal Setoran'),
       body: RefreshIndicator(
+        color: AppColors.primary,
         onRefresh: () async {
           setState(() => _isLoading = true);
           await _fetchScheduleData();
         },
-        child: SingleChildScrollView(
-          physics: const AlwaysScrollableScrollPhysics(
-            parent: BouncingScrollPhysics(),
-          ),
-          padding: const EdgeInsets.all(16.0),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // 1. Hero Card Utama / Skeleton Loading
-              _isLoading
-                  ? _buildHeroCardSkeleton()
-                  : (_activeSession != null
-                      ? _buildHeroScheduleCard(_activeSession!)
-                      : const SizedBox.shrink()),
-              const SizedBox(height: 16),
+        child: _isLoading
+            ? SingleChildScrollView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: const EdgeInsets.fromLTRB(18, 18, 18, 28),
+                child: Column(
+                  children: [
+                    _buildHeroCardSkeleton(),
+                    const SizedBox(height: 16),
+                    _buildMonthlyScheduleSkeleton(),
+                  ],
+                ),
+              )
+            : _monthlySessions.isEmpty
+                // KONDISI 1: Tidak ada jadwal aktif maupun riwayat -> Halaman kosong bersih
+                ? LayoutBuilder(
+                    builder: (context, constraints) {
+                      return SingleChildScrollView(
+                        physics: const AlwaysScrollableScrollPhysics(
+                          parent: BouncingScrollPhysics(),
+                        ),
+                        child: ConstrainedBox(
+                          constraints: BoxConstraints(
+                            minHeight: constraints.maxHeight,
+                          ),
+                          child: _buildEmptyPageState(),
+                        ),
+                      );
+                    },
+                  )
+                // KONDISI 2 & 3: Ada jadwal aktif, atau hanya tersisa riwayat
+                : SingleChildScrollView(
+                    physics: const AlwaysScrollableScrollPhysics(
+                      parent: BouncingScrollPhysics(),
+                    ),
+                    padding: const EdgeInsets.fromLTRB(18, 18, 18, 28),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        if (activeSession != null)
+                          _buildHeroScheduleCard(activeSession)
+                        else
+                          _buildNoUpcomingBanner(),
+                        const SizedBox(height: 16),
 
-              // 2. Daftar Jadwal Bulan Ini
-              _isLoading
-                  ? _buildMonthlyScheduleSkeleton()
-                  : _buildMonthlyScheduleSection(),
-              const SizedBox(height: 16),
+                        // Daftar Jadwal / Riwayat Bulan Ini
+                        _buildMonthlyScheduleSection(
+                          isHistoryOnly: activeSession == null,
+                        ),
+                        const SizedBox(height: 16),
 
-              // 3. Kartu Lokasi Penimbangan
-              _buildLocationCard(),
-              const SizedBox(height: 24),
-            ],
-          ),
+                        // Kartu Lokasi Penimbangan
+                        _buildLocationCard(),
+                      ],
+                    ),
+                  ),
+      ),
+    );
+  }
+
+  /// Tampilan saat halaman benar-benar kosong (tidak ada jadwal maupun riwayat)
+  Widget _buildEmptyPageState() {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 24),
+      child: Center(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Container(
+              width: 84,
+              height: 84,
+              decoration: BoxDecoration(
+                color: AppColors.primarySoft,
+                shape: BoxShape.circle,
+                border: Border.all(
+                  color: AppColors.primary.withValues(alpha: 0.2),
+                ),
+              ),
+              child: const Icon(
+                FluentIcons.calendar_empty_24_regular,
+                size: 40,
+                color: AppColors.primaryDark,
+              ),
+            ),
+            const SizedBox(height: 18),
+            const Text(
+              'Belum Ada Jadwal Setoran',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 17,
+                fontWeight: FontWeight.w800,
+                color: AppColors.text,
+              ),
+            ),
+            const SizedBox(height: 8),
+            const Text(
+              'Saat ini belum ada jadwal penimbangan sampah yang aktif. Tarik ke bawah untuk menyegarkan halaman.',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 13,
+                color: AppColors.subtitle,
+                height: 1.5,
+              ),
+            ),
+          ],
         ),
+      ),
+    );
+  }
+
+  /// Banner ringkas ketika seluruh jadwal bulan ini sudah selesai dan hanya tersisa riwayat
+  Widget _buildNoUpcomingBanner() {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: AppColors.border.withValues(alpha: 0.8)),
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.text.withValues(alpha: 0.03),
+            blurRadius: 12,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 46,
+            height: 46,
+            decoration: BoxDecoration(
+              color: AppColors.surfaceTint,
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: const Icon(
+              FluentIcons.calendar_clock_24_regular,
+              color: AppColors.primaryDark,
+              size: 24,
+            ),
+          ),
+          const SizedBox(width: 14),
+          const Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Tidak Ada Jadwal Mendatang',
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.text,
+                  ),
+                ),
+                SizedBox(height: 3),
+                Text(
+                  'Semua jadwal setoran telah terlewat. Anda dapat melihat riwayat jadwal di bawah ini.',
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: AppColors.subtitle,
+                    height: 1.4,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }
 
   Widget _buildHeroCardSkeleton() {
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: AppColors.border),
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: AppColors.border.withValues(alpha: 0.7)),
       ),
       child: const Column(
         children: [
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              SkeletonBox(width: 160, height: 22, borderRadius: 8),
-              SkeletonBox(width: 80, height: 22, borderRadius: 20),
+              SkeletonBox(width: 165, height: 22, borderRadius: 8),
+              SkeletonBox(width: 82, height: 24, borderRadius: 20),
             ],
           ),
           SizedBox(height: 20),
           Row(
             children: [
-              SkeletonBox(width: 110, height: 95, borderRadius: 14),
+              SkeletonBox(width: 102, height: 96, borderRadius: 16),
               SizedBox(width: 14),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    SkeletonBox(width: 100, height: 16),
+                    SkeletonBox(width: 110, height: 14),
                     SizedBox(height: 8),
-                    SkeletonBox(width: 140, height: 28, borderRadius: 8),
-                    SizedBox(height: 8),
+                    SkeletonBox(width: 150, height: 24, borderRadius: 8),
+                    SizedBox(height: 10),
                     SkeletonBox(
                       width: double.infinity,
-                      height: 24,
+                      height: 26,
                       borderRadius: 8,
                     ),
                   ],
@@ -330,8 +469,8 @@ class _JadwalSetoranPageState extends State<JadwalSetoranPage> {
               ),
             ],
           ),
-          SizedBox(height: 20),
-          SkeletonBox(width: double.infinity, height: 52, borderRadius: 12),
+          SizedBox(height: 18),
+          SkeletonBox(width: double.infinity, height: 50, borderRadius: 14),
         ],
       ),
     );
@@ -339,11 +478,11 @@ class _JadwalSetoranPageState extends State<JadwalSetoranPage> {
 
   Widget _buildMonthlyScheduleSkeleton() {
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.border),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: AppColors.border.withValues(alpha: 0.7)),
       ),
       child: const Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -351,14 +490,14 @@ class _JadwalSetoranPageState extends State<JadwalSetoranPage> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              SkeletonBox(width: 140, height: 20),
-              SkeletonBox(width: 70, height: 20, borderRadius: 20),
+              SkeletonBox(width: 145, height: 20),
+              SkeletonBox(width: 76, height: 22, borderRadius: 20),
             ],
           ),
           SizedBox(height: 16),
-          SkeletonBox(width: double.infinity, height: 60, borderRadius: 12),
+          SkeletonBox(width: double.infinity, height: 74, borderRadius: 14),
           SizedBox(height: 10),
-          SkeletonBox(width: double.infinity, height: 60, borderRadius: 12),
+          SkeletonBox(width: double.infinity, height: 74, borderRadius: 14),
         ],
       ),
     );
@@ -370,358 +509,439 @@ class _JadwalSetoranPageState extends State<JadwalSetoranPage> {
     return Container(
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: AppColors.border),
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: AppColors.border.withValues(alpha: 0.75)),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.04),
-            blurRadius: 12,
-            offset: const Offset(0, 4),
+            color: AppColors.text.withValues(alpha: 0.04),
+            blurRadius: 16,
+            offset: const Offset(0, 6),
           ),
         ],
       ),
-      child: Column(
-        children: [
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-            decoration: const BoxDecoration(
-              color: AppColors.primary,
-              borderRadius: BorderRadius.only(
-                topLeft: Radius.circular(19),
-                topRight: Radius.circular(19),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(22),
+        child: Column(
+          children: [
+            // --- HEADER GRADASI MODERN ---
+            Container(
+              decoration: const BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [
+                    AppColors.primaryDark,
+                    AppColors.primary,
+                  ],
+                ),
               ),
-            ),
-            child: Row(
-              children: [
-                Container(
-                  width: 38,
-                  height: 38,
-                  decoration: BoxDecoration(
-                    color: Colors.white.withOpacity(0.25),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: const Icon(
-                    Icons.calendar_month,
-                    color: Colors.white,
-                    size: 22,
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text(
-                        'Jadwal Setor Sampah',
-                        style: TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w800,
-                          color: Colors.white,
-                        ),
-                      ),
-                      Text(
-                        'Bulan ${session.monthYear}',
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w600,
-                          color: Colors.white.withOpacity(0.9),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 5,
-                  ),
-                  decoration: BoxDecoration(
-                    color: session.isCompleted
-                        ? const Color(0xFFE0E0E0)
-                        : const Color(0xFFFFD54F),
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        session.isCompleted
-                            ? Icons.check_circle_outline
-                            : Icons.hourglass_top_rounded,
-                        size: 13,
-                        color: session.isCompleted
-                            ? AppColors.subtitle
-                            : AppColors.textDark,
-                      ),
-                      const SizedBox(width: 4),
-                      Text(
-                        session.countdownText,
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w800,
-                          color: session.isCompleted
-                              ? AppColors.subtitle
-                              : AppColors.textDark,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.all(16.0),
-            child: Column(
-              children: [
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  children: [
-                    Container(
-                      width: 110,
-                      padding: const EdgeInsets.only(bottom: 8),
+              child: Stack(
+                children: [
+                  Positioned(
+                    right: -22,
+                    top: -28,
+                    child: Container(
+                      width: 105,
+                      height: 105,
                       decoration: BoxDecoration(
-                        color: AppColors.surfaceTint,
-                        borderRadius: BorderRadius.circular(14),
-                        border: Border.all(color: AppColors.divider),
-                      ),
-                      child: Column(
-                        children: [
-                          Container(
-                            width: double.infinity,
-                            padding: const EdgeInsets.symmetric(vertical: 4),
-                            decoration: const BoxDecoration(
-                              color: AppColors.primaryLight,
-                              borderRadius: BorderRadius.only(
-                                topLeft: Radius.circular(13),
-                                topRight: Radius.circular(13),
-                              ),
-                            ),
-                            child: Text(
-                              session.dayName,
-                              textAlign: TextAlign.center,
-                              style: const TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w800,
-                                color: AppColors.primaryDark,
-                              ),
-                            ),
-                          ),
-                          Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 2),
-                            child: Text(
-                              '${session.dayNumber}',
-                              style: const TextStyle(
-                                fontSize: 36,
-                                fontWeight: FontWeight.w900,
-                                color: AppColors.textDark,
-                                height: 1.1,
-                              ),
-                            ),
-                          ),
-                          Text(
-                            session.monthYear,
-                            style: const TextStyle(
-                              fontSize: 10,
-                              fontWeight: FontWeight.bold,
-                              color: AppColors.subtitle,
-                            ),
-                          ),
-                        ],
+                        shape: BoxShape.circle,
+                        color: Colors.white.withValues(alpha: 0.08),
                       ),
                     ),
-                    const SizedBox(width: 14),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Row(
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 18,
+                      vertical: 15,
+                    ),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 40,
+                          height: 40,
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: 0.18),
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(
+                              color: Colors.white.withValues(alpha: 0.25),
+                            ),
+                          ),
+                          child: const Icon(
+                            FluentIcons.calendar_ltr_24_regular,
+                            color: Colors.white,
+                            size: 21,
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Icon(
-                                Icons.access_time_rounded,
-                                color: AppColors.primaryDark,
-                                size: 16,
-                              ),
-                              SizedBox(width: 4),
-                              Text(
-                                'Jam Setor Opsional',
+                              const Text(
+                                'Jadwal Setor Sampah',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
-                                  fontSize: 12,
+                                  fontSize: 15.5,
+                                  fontWeight: FontWeight.w800,
+                                  color: Colors.white,
+                                  letterSpacing: -0.2,
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                'Bulan ${session.monthYear}',
+                                style: TextStyle(
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w500,
+                                  color: Colors.white.withValues(alpha: 0.88),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 11,
+                            vertical: 5,
+                          ),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFFFD54F),
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(
+                                FluentIcons.timer_24_regular,
+                                size: 13,
+                                color: AppColors.textDark,
+                              ),
+                              const SizedBox(width: 4),
+                              Text(
+                                session.countdownText,
+                                style: const TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w800,
+                                  color: AppColors.textDark,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+
+            // --- KONTEN UTAMA KARTU ---
+            Padding(
+              padding: const EdgeInsets.all(18.0),
+              child: Column(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: AppColors.surfaceGrey,
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(
+                        color: AppColors.border.withValues(alpha: 0.8),
+                      ),
+                    ),
+                    child: Row(
+                      children: [
+                        // Kalender Mini
+                        Container(
+                          width: 96,
+                          padding: const EdgeInsets.only(bottom: 8),
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(13),
+                            boxShadow: [
+                              BoxShadow(
+                                color: AppColors.text.withValues(alpha: 0.04),
+                                blurRadius: 8,
+                                offset: const Offset(0, 2),
+                              ),
+                            ],
+                          ),
+                          child: Column(
+                            children: [
+                              Container(
+                                width: double.infinity,
+                                padding:
+                                    const EdgeInsets.symmetric(vertical: 4.5),
+                                decoration: const BoxDecoration(
+                                  color: AppColors.primarySoft,
+                                  borderRadius: BorderRadius.only(
+                                    topLeft: Radius.circular(13),
+                                    topRight: Radius.circular(13),
+                                  ),
+                                ),
+                                child: Text(
+                                  session.dayName,
+                                  textAlign: TextAlign.center,
+                                  style: const TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w800,
+                                    letterSpacing: 0.4,
+                                    color: AppColors.primaryDark,
+                                  ),
+                                ),
+                              ),
+                              Padding(
+                                padding: const EdgeInsets.only(top: 4),
+                                child: Text(
+                                  '${session.dayNumber}',
+                                  style: const TextStyle(
+                                    fontSize: 34,
+                                    fontWeight: FontWeight.w900,
+                                    color: AppColors.text,
+                                    height: 1.08,
+                                  ),
+                                ),
+                              ),
+                              Text(
+                                session.monthYear,
+                                style: const TextStyle(
+                                  fontSize: 10,
                                   fontWeight: FontWeight.w600,
                                   color: AppColors.subtitle,
                                 ),
                               ),
                             ],
                           ),
-                          const SizedBox(height: 4),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 10,
-                              vertical: 6,
-                            ),
-                            decoration: BoxDecoration(
-                              color: AppColors.neutralLight,
-                              borderRadius: BorderRadius.circular(8),
-                              border: Border.all(color: AppColors.border),
-                            ),
-                            child: Text(
-                              session.timeRange,
-                              style: const TextStyle(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w800,
-                                color: AppColors.textDark,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(height: 8),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 6,
-                            ),
-                            decoration: BoxDecoration(
-                              color: AppColors.primarySoft,
-                              borderRadius: BorderRadius.circular(8),
-                              border: Border.all(color: AppColors.divider),
-                            ),
-                            child: const Row(
-                              children: [
-                                Icon(
-                                  Icons.check_circle_rounded,
-                                  color: AppColors.primaryDark,
-                                  size: 14,
-                                ),
-                                SizedBox(width: 6),
-                                Expanded(
-                                  child: Text(
-                                    'Petugas siaga di lokasi',
+                        ),
+                        const SizedBox(width: 14),
+
+                        // Detail Jam & Status Lokasi
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Row(
+                                children: [
+                                  Icon(
+                                    FluentIcons.clock_24_regular,
+                                    color: AppColors.subtitle,
+                                    size: 14,
+                                  ),
+                                  SizedBox(width: 5),
+                                  Text(
+                                    'Jam Setor Opsional',
                                     style: TextStyle(
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.bold,
-                                      color: AppColors.primaryDark,
+                                      fontSize: 11.5,
+                                      fontWeight: FontWeight.w600,
+                                      color: AppColors.subtitle,
                                     ),
                                   ),
+                                ],
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                session.timeRange,
+                                style: const TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w800,
+                                  color: AppColors.text,
+                                  letterSpacing: -0.2,
                                 ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 16),
-                PrimaryButton(
-                  text: isReminderActive ? 'Hapus Pengingat' : 'Ingatkan Saya',
-                  isLoading: _isSavingReminder,
-                  isOutlined: isReminderActive,
-                  icon: isReminderActive
-                      ? Icons.notifications_off_rounded
-                      : Icons.notifications_active_rounded,
-                  onPressed: () => _addToDeviceCalendarDirectly(session),
-                ),
-                const SizedBox(height: 12),
-                Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: AppColors.primarySoft,
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: AppColors.divider),
-                  ),
-                  child: const Row(
-                    children: [
-                      Icon(
-                        Icons.info_outline_rounded,
-                        color: AppColors.primaryDark,
-                        size: 20,
-                      ),
-                      SizedBox(width: 10),
-                      Expanded(
-                        child: Text(
-                          'Pastikan sampah sudah dipilah sesuai kategori sebelum disetorkan',
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.bold,
-                            color: AppColors.primaryDark,
-                            height: 1.3,
+                              ),
+                              const SizedBox(height: 10),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 6,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: AppColors.primarySoft,
+                                  borderRadius: BorderRadius.circular(9),
+                                ),
+                                child: const Row(
+                                  children: [
+                                    Icon(
+                                      FluentIcons.checkmark_circle_24_filled,
+                                      color: AppColors.primaryDark,
+                                      size: 14,
+                                    ),
+                                    SizedBox(width: 6),
+                                    Expanded(
+                                      child: Text(
+                                        'Petugas siaga di lokasi',
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w700,
+                                          color: AppColors.primaryDark,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
                           ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
-                ),
-              ],
+
+                  const SizedBox(height: 16),
+
+                  // Tombol Pengingat
+                  PrimaryButton(
+                    text:
+                        isReminderActive ? 'Hapus Pengingat' : 'Ingatkan Saya',
+                    isLoading: _isSavingReminder,
+                    isOutlined: isReminderActive,
+                    icon: isReminderActive
+                        ? FluentIcons.alert_off_24_regular
+                        : FluentIcons.alert_24_filled,
+                    onPressed: () => _addToDeviceCalendarDirectly(session),
+                  ),
+
+                  const SizedBox(height: 12),
+
+                  // Catatan Pemilahan Sampah
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 10,
+                    ),
+                    decoration: BoxDecoration(
+                      color: AppColors.surfaceTint,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: const Row(
+                      children: [
+                        Icon(
+                          FluentIcons.info_24_regular,
+                          color: AppColors.primaryDark,
+                          size: 18,
+                        ),
+                        SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            'Pastikan sampah sudah dipilah sesuai kategori sebelum disetorkan',
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.primaryDark,
+                              height: 1.35,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
 
-  Widget _buildMonthlyScheduleSection() {
+  Widget _buildMonthlyScheduleSection({required bool isHistoryOnly}) {
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.border),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: AppColors.border.withValues(alpha: 0.75)),
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.text.withValues(alpha: 0.03),
+            blurRadius: 12,
+            offset: const Offset(0, 4),
+          ),
+        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          // --- HEADER DAFTAR JADWAL / RIWAYAT ---
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Icon(
-                        Icons.calendar_today_rounded,
-                        size: 16,
-                        color: AppColors.primaryDark,
-                      ),
-                      SizedBox(width: 6),
-                      Text(
-                        'Jadwal Bulan Ini',
-                        style: TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w800,
-                          color: AppColors.textDark,
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Icon(
+                          isHistoryOnly
+                              ? FluentIcons.history_24_regular
+                              : FluentIcons.calendar_day_24_regular,
+                          size: 17,
+                          color: AppColors.primaryDark,
                         ),
+                        const SizedBox(width: 7),
+                        Expanded(
+                          child: Text(
+                            isHistoryOnly
+                                ? 'Riwayat Setoran Bulan Ini'
+                                : 'Jadwal Bulan Ini',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w800,
+                              color: AppColors.text,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      isHistoryOnly
+                          ? 'Daftar sesi setoran yang telah selesai dilaksanakan'
+                          : 'Diurutkan dari jadwal terdekat & mendatang',
+                      style: const TextStyle(
+                        fontSize: 11,
+                        color: AppColors.subtitle,
                       ),
-                    ],
-                  ),
-                  SizedBox(height: 2),
-                  Text(
-                    'Diurutkan dari jadwal terdekat & mendatang',
-                    style: TextStyle(fontSize: 10, color: AppColors.subtitle),
-                  ),
-                ],
+                    ),
+                  ],
+                ),
               ),
+              const SizedBox(width: 8),
               Container(
                 padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 4,
+                  horizontal: 11,
+                  vertical: 5,
                 ),
                 decoration: BoxDecoration(
-                  color: AppColors.primarySoft,
+                  color: isHistoryOnly
+                      ? AppColors.neutralLight
+                      : AppColors.primarySoft,
                   borderRadius: BorderRadius.circular(20),
-                  border: Border.all(color: AppColors.divider),
                 ),
                 child: Text(
-                  '${_monthlySessions.length} Setoran',
-                  style: const TextStyle(
+                  isHistoryOnly
+                      ? '${_monthlySessions.length} Riwayat'
+                      : '${_monthlySessions.length} Setoran',
+                  style: TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.w800,
-                    color: AppColors.primaryDark,
+                    color: isHistoryOnly
+                        ? AppColors.subtitle
+                        : AppColors.primaryDark,
                   ),
                 ),
               ),
             ],
           ),
+
           const SizedBox(height: 14),
+
           Column(
             children: _monthlySessions.map((session) {
               final isSelected = session.id == _selectedSessionId;
@@ -737,46 +957,106 @@ class _JadwalSetoranPageState extends State<JadwalSetoranPage> {
                             _selectedSessionId = session.id;
                           });
                         },
-                  borderRadius: BorderRadius.circular(12),
-                  child: Container(
-                    padding: const EdgeInsets.all(14),
+                  borderRadius: BorderRadius.circular(14),
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 200),
+                    padding: const EdgeInsets.all(13),
                     decoration: BoxDecoration(
                       color: isCompleted
-                          ? Colors.white
-                          : (isSelected ? AppColors.primarySoft : Colors.white),
-                      borderRadius: BorderRadius.circular(12),
+                          ? AppColors.surfaceGrey.withValues(alpha: 0.7)
+                          : (isSelected
+                              ? AppColors.surfaceTint
+                              : Colors.white),
+                      borderRadius: BorderRadius.circular(14),
                       border: Border.all(
                         color: isCompleted
-                            ? AppColors.border.withOpacity(0.6)
+                            ? AppColors.border.withValues(alpha: 0.7)
                             : (isSelected
-                                  ? AppColors.primary
-                                  : AppColors.border),
-                        width: isSelected && !isCompleted ? 1.6 : 1,
+                                ? AppColors.primary
+                                : AppColors.border),
+                        width: isSelected && !isCompleted ? 1.5 : 1,
                       ),
                     ),
                     child: Row(
                       children: [
+                        // Tanggal Pill Sisi Kiri
+                        Container(
+                          width: 48,
+                          height: 52,
+                          decoration: BoxDecoration(
+                            color: isCompleted
+                                ? AppColors.neutralLight
+                                : (isSelected
+                                    ? AppColors.primary
+                                    : AppColors.primarySoft),
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Text(
+                                session.dayNumber.toString().padLeft(2, '0'),
+                                style: TextStyle(
+                                  fontSize: 17,
+                                  fontWeight: FontWeight.w900,
+                                  height: 1.1,
+                                  color: isCompleted
+                                      ? AppColors.subtitle
+                                      : (isSelected
+                                          ? Colors.white
+                                          : AppColors.primaryDark),
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                session.dayName.length >= 3
+                                    ? session.dayName
+                                        .substring(0, 3)
+                                        .toUpperCase()
+                                    : session.dayName.toUpperCase(),
+                                style: TextStyle(
+                                  fontSize: 9.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: isCompleted
+                                      ? AppColors.subtitle
+                                      : (isSelected
+                                          ? Colors.white.withValues(alpha: 0.9)
+                                          : AppColors.primaryDark),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+
+                        // Informasi Sesi (Wrapped dengan Expanded agar TIDAK overflow)
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Text(
-                                    session.sessionTitle,
-                                    style: TextStyle(
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.w900,
-                                      color: isCompleted
-                                          ? AppColors.subtitle
-                                          : AppColors.primaryDark,
+                                  Expanded(
+                                    child: Text(
+                                      session.sessionTitle,
+                                      maxLines: 2,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w800,
+                                        height: 1.25,
+                                        color: isCompleted
+                                            ? AppColors.subtitle
+                                            : AppColors.primaryDark,
+                                      ),
                                     ),
                                   ),
                                   const SizedBox(width: 6),
                                   Container(
                                     padding: const EdgeInsets.symmetric(
                                       horizontal: 8,
-                                      vertical: 2,
+                                      vertical: 2.5,
                                     ),
                                     decoration: BoxDecoration(
                                       color: isCompleted
@@ -801,54 +1081,63 @@ class _JadwalSetoranPageState extends State<JadwalSetoranPage> {
                               Text(
                                 '${session.dayNumber.toString().padLeft(2, '0')} ${session.monthYear}',
                                 style: TextStyle(
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.w900,
+                                  fontSize: 14.5,
+                                  fontWeight: FontWeight.w800,
                                   color: isCompleted
                                       ? AppColors.subtitle
-                                      : AppColors.textDark,
+                                      : AppColors.text,
                                 ),
                               ),
                               const SizedBox(height: 2),
                               Text(
                                 '${session.dayName} • ${session.timeRange}',
                                 style: TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w700,
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w600,
                                   color: isCompleted
-                                      ? AppColors.subtitle
+                                      ? AppColors.hint
                                       : AppColors.primaryDark,
                                 ),
                               ),
                             ],
                           ),
                         ),
-                        Container(
-                          width: 22,
-                          height: 22,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            border: Border.all(
-                              color: isCompleted
-                                  ? AppColors.hint
-                                  : (isSelected
-                                        ? AppColors.primaryDark
-                                        : AppColors.hint),
-                              width: isSelected && !isCompleted ? 2 : 1.5,
+                        const SizedBox(width: 10),
+
+                        // Indikator Status / Radio Selection
+                        if (isCompleted)
+                          const Icon(
+                            FluentIcons.checkmark_circle_24_filled,
+                            size: 22,
+                            color: AppColors.primary,
+                          )
+                        else
+                          Container(
+                            width: 22,
+                            height: 22,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: Colors.white,
+                              border: Border.all(
+                                color: isSelected
+                                    ? AppColors.primary
+                                    : AppColors.hint,
+                                width: isSelected ? 2 : 1.5,
+                              ),
                             ),
-                          ),
-                          child: isSelected && !isCompleted
-                              ? Center(
-                                  child: Container(
-                                    width: 12,
-                                    height: 12,
-                                    decoration: const BoxDecoration(
-                                      shape: BoxShape.circle,
-                                      color: AppColors.primaryDark,
+                            child: isSelected
+                                ? Center(
+                                    child: Container(
+                                      width: 11,
+                                      height: 11,
+                                      decoration: const BoxDecoration(
+                                        shape: BoxShape.circle,
+                                        color: AppColors.primary,
+                                      ),
                                     ),
-                                  ),
-                                )
-                              : null,
-                        ),
+                                  )
+                                : null,
+                          ),
                       ],
                     ),
                   ),
@@ -863,11 +1152,18 @@ class _JadwalSetoranPageState extends State<JadwalSetoranPage> {
 
   Widget _buildLocationCard() {
     return Container(
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.border),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: AppColors.border.withValues(alpha: 0.75)),
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.text.withValues(alpha: 0.03),
+            blurRadius: 12,
+            offset: const Offset(0, 4),
+          ),
+        ],
       ),
       child: Column(
         children: [
@@ -875,15 +1171,14 @@ class _JadwalSetoranPageState extends State<JadwalSetoranPage> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Container(
-                width: 38,
-                height: 38,
+                width: 42,
+                height: 42,
                 decoration: BoxDecoration(
-                  color: Colors.red.shade50,
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: Colors.red.shade100),
+                  color: AppColors.danger.withValues(alpha: 0.09),
+                  borderRadius: BorderRadius.circular(12),
                 ),
                 child: const Icon(
-                  Icons.location_on,
+                  FluentIcons.location_24_filled,
                   color: AppColors.danger,
                   size: 22,
                 ),
@@ -896,18 +1191,18 @@ class _JadwalSetoranPageState extends State<JadwalSetoranPage> {
                     Text(
                       'Lokasi Penimbangan',
                       style: TextStyle(
-                        fontSize: 13,
+                        fontSize: 14,
                         fontWeight: FontWeight.w800,
-                        color: AppColors.textDark,
+                        color: AppColors.text,
                       ),
                     ),
-                    SizedBox(height: 2),
+                    SizedBox(height: 3),
                     Text(
                       'Perumahan Taman Gading No.99, Kel. Sumber Sari, Kec. Kaliwates',
                       style: TextStyle(
-                        fontSize: 11,
+                        fontSize: 12,
                         color: AppColors.subtitle,
-                        height: 1.3,
+                        height: 1.4,
                       ),
                     ),
                   ],
@@ -915,7 +1210,7 @@ class _JadwalSetoranPageState extends State<JadwalSetoranPage> {
               ),
             ],
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 14),
           Row(
             children: [
               Expanded(
@@ -928,28 +1223,28 @@ class _JadwalSetoranPageState extends State<JadwalSetoranPage> {
                     );
                   },
                   icon: const Icon(
-                    Icons.map_outlined,
-                    size: 15,
+                    FluentIcons.map_24_regular,
+                    size: 16,
                     color: AppColors.primaryDark,
                   ),
                   label: const Text(
                     'Buka Peta',
                     style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.bold,
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w700,
                       color: AppColors.textDark,
                     ),
                   ),
                   style: OutlinedButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(vertical: 10),
+                    padding: const EdgeInsets.symmetric(vertical: 11),
                     side: const BorderSide(color: AppColors.border),
                     shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(10),
+                      borderRadius: BorderRadius.circular(12),
                     ),
                   ),
                 ),
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: 10),
               Expanded(
                 child: ElevatedButton.icon(
                   onPressed: () {
@@ -960,25 +1255,24 @@ class _JadwalSetoranPageState extends State<JadwalSetoranPage> {
                     );
                   },
                   icon: const Icon(
-                    Icons.chat_bubble_outline,
-                    size: 15,
+                    FluentIcons.chat_24_regular,
+                    size: 16,
                     color: AppColors.primaryDark,
                   ),
                   label: const Text(
                     'Hubungi PJ',
                     style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.bold,
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w700,
                       color: AppColors.primaryDark,
                     ),
                   ),
                   style: ElevatedButton.styleFrom(
                     elevation: 0,
                     backgroundColor: AppColors.primarySoft,
-                    padding: const EdgeInsets.symmetric(vertical: 10),
-                    side: const BorderSide(color: AppColors.divider),
+                    padding: const EdgeInsets.symmetric(vertical: 11),
                     shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(10),
+                      borderRadius: BorderRadius.circular(12),
                     ),
                   ),
                 ),

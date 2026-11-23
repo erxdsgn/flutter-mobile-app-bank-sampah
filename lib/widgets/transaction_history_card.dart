@@ -1,5 +1,6 @@
 // lib/widgets/transaction_history_card.dart
 import 'package:flutter/material.dart';
+
 import '../core/app_colors.dart';
 import 'section_header.dart';
 
@@ -7,6 +8,7 @@ class TransactionHistoryCard extends StatelessWidget {
   final String title;
   final String? actionText;
   final VoidCallback? onSeeAll;
+  final VoidCallback? onTapHeader;
   final List<Widget> children;
 
   const TransactionHistoryCard({
@@ -14,6 +16,7 @@ class TransactionHistoryCard extends StatelessWidget {
     this.title = 'Riwayat Transaksi',
     this.actionText,
     this.onSeeAll,
+    this.onTapHeader,
     required this.children,
   });
 
@@ -28,11 +31,7 @@ class TransactionHistoryCard extends StatelessWidget {
         items.add(
           const Padding(
             padding: EdgeInsets.symmetric(horizontal: 14),
-            child: Divider(
-              height: 1,
-              thickness: 1,
-              color: AppColors.divider,
-            ),
+            child: Divider(height: 1, thickness: 1, color: AppColors.divider),
           ),
         );
       }
@@ -62,36 +61,42 @@ class TransactionHistoryCard extends StatelessWidget {
               children: [
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-                  child: actionText != null
-                      ? Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Text(
-                              title,
-                              style: const TextStyle(
-                                fontSize: 15,
-                                fontWeight: FontWeight.bold,
-                                color: AppColors.text,
+                  child: InkWell(
+                    onTap:
+                        onTapHeader ??
+                        onSeeAll, // klik header = sama dengan lihat semua
+                    borderRadius: BorderRadius.circular(8),
+                    child: actionText != null
+                        ? Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Text(
+                                title,
+                                style: const TextStyle(
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.bold,
+                                  color: AppColors.text,
+                                ),
                               ),
-                            ),
-                            Text(
-                              actionText!,
-                              style: const TextStyle(
-                                fontSize: 14,
-                                fontWeight: FontWeight.bold,
-                                color: AppColors.primary,
+                              Text(
+                                actionText!,
+                                style: const TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.bold,
+                                  color: AppColors.primary,
+                                ),
                               ),
+                            ],
+                          )
+                        : SectionHeader(
+                            title: title,
+                            onAction: onSeeAll,
+                            titleStyle: const TextStyle(
+                              fontSize: 15,
+                              color: AppColors.text,
                             ),
-                          ],
-                        )
-                      : SectionHeader(
-                          title: title,
-                          onAction: onSeeAll,
-                          titleStyle: const TextStyle(
-                            fontSize: 15,
-                            color: AppColors.text,
                           ),
-                        ),
+                  ),
                 ),
 
                 // Garis putus-putus di antara header dan transaksi
@@ -141,7 +146,7 @@ class _TicketBorderPainter extends CustomPainter {
     final path = _buildTicketPath(size);
 
     final paint = Paint()
-      ..color = Colors.grey.shade300 
+      ..color = Colors.grey.shade300
       ..style = PaintingStyle.stroke
       ..strokeWidth = 0.5; // <-- Diperkecil menjadi 0.5 agar border terlihat sangat tipis dan rapi
 
@@ -180,12 +185,7 @@ Path _buildTicketPath(Size size) {
 
   // Sudut kanan atas
   path.lineTo(right - cornerRadius, top);
-  path.quadraticBezierTo(
-    right,
-    top,
-    right,
-    top + cornerRadius,
-  );
+  path.quadraticBezierTo(right, top, right, top + cornerRadius);
 
   // Menuju cekungan kanan
   path.lineTo(right, cy - r);
@@ -203,23 +203,13 @@ Path _buildTicketPath(Size size) {
   // Sisi kanan bawah
   path.lineTo(right, bottom - cornerRadius);
 
-  path.quadraticBezierTo(
-    right,
-    bottom,
-    right - cornerRadius,
-    bottom,
-  );
+  path.quadraticBezierTo(right, bottom, right - cornerRadius, bottom);
 
   // Sisi bawah
   path.lineTo(left + cornerRadius, bottom);
 
   // Sudut kiri bawah
-  path.quadraticBezierTo(
-    left,
-    bottom,
-    left,
-    bottom - cornerRadius,
-  );
+  path.quadraticBezierTo(left, bottom, left, bottom - cornerRadius);
 
   // Menuju cekungan kiri
   path.lineTo(left, cy + r);
@@ -237,12 +227,7 @@ Path _buildTicketPath(Size size) {
   // Sisi kiri atas
   path.lineTo(left, top + cornerRadius);
 
-  path.quadraticBezierTo(
-    left,
-    top,
-    left + cornerRadius,
-    top,
-  );
+  path.quadraticBezierTo(left, top, left + cornerRadius, top);
 
   path.close();
 
@@ -262,9 +247,7 @@ class _TicketDivider extends StatelessWidget {
       height: 26,
       child: Padding(
         padding: EdgeInsets.symmetric(horizontal: 18),
-        child: Center(
-          child: _DashedLine(),
-        ),
+        child: Center(child: _DashedLine()),
       ),
     );
   }
@@ -284,8 +267,7 @@ class _DashedLine extends StatelessWidget {
         const dashWidth = 8.0;
         const dashGap = 8.0;
 
-        final count = (constraints.maxWidth /
-                (dashWidth + dashGap))
+        final count = (constraints.maxWidth / (dashWidth + dashGap))
             .floor()
             .clamp(1, 200);
 

@@ -1,18 +1,22 @@
 import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:image_picker/image_picker.dart';
+import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/app_colors.dart';
 import '../../services/api_service.dart';
 import '../../widgets/primary_app_bar.dart';
 import '../../widgets/skeleton_box.dart';
+import '../../core/formatters.dart';
 import '../auth/login_page.dart';
-import 'bank_account_page.dart'; // <-- IMPORT HALAMAN REKENING BANK
+import 'about_page.dart';
+import 'pusat_bantuan_page.dart';
+import 'bank_account_page.dart';
 import 'change_password_page.dart';
 import 'personal_info_page.dart';
-import '../../core/helpers/transaction_helpers.dart';
 
 class ProfilePage extends StatefulWidget {
   const ProfilePage({super.key});
@@ -25,7 +29,7 @@ class _ProfilePageState extends State<ProfilePage> {
   bool _isLoading = true;
   String _username = '';
   String? _avatarUrl;
-  bool _notifikasiAktif = true; // State untuk Switch Notifikasi
+  bool _notifikasiAktif = true;
 
   @override
   void initState() {
@@ -33,7 +37,6 @@ class _ProfilePageState extends State<ProfilePage> {
     _loadProfileData();
   }
 
-  // --- MENGAMBIL DATA DARI CACHE & API ---
   Future<void> _loadProfileData() async {
     setState(() => _isLoading = true);
     try {
@@ -47,15 +50,12 @@ class _ProfilePageState extends State<ProfilePage> {
           final data = jsonDecode(response.body)['data'];
           final freshAvatar = data['avatar_url'] as String?;
           final freshName = data['profil']?['nama'] as String?;
-          
-          // Ambil status notifikasi dari API
+
           final isNotifAktif = data['notifikasi_aktif'] ?? true;
           _notifikasiAktif = isNotifAktif == true || isNotifAktif == 1;
 
           if (freshAvatar != null && freshAvatar.isNotEmpty) {
-            final fixedAvatar = freshAvatar
-                .replaceAll('127.0.0.1', '10.0.2.2')
-                .replaceAll('localhost', '10.0.2.2');
+            final fixedAvatar = ApiService.fixImageUrl(freshAvatar);
             await prefs.setString('avatar_url', fixedAvatar);
           } else {
             await prefs.remove('avatar_url');
@@ -71,7 +71,10 @@ class _ProfilePageState extends State<ProfilePage> {
       final updatedPrefs = await SharedPreferences.getInstance();
       if (!mounted) return;
       setState(() {
-        _username = updatedPrefs.getString('nama_warga') ?? cachedName ?? 'WARGA BANK SAMPAH';
+        _username =
+            updatedPrefs.getString('nama_warga') ??
+            cachedName ??
+            'WARGA BANK SAMPAH';
         _avatarUrl = updatedPrefs.getString('avatar_url') ?? cachedAvatar;
         _isLoading = false;
       });
@@ -81,7 +84,6 @@ class _ProfilePageState extends State<ProfilePage> {
     }
   }
 
-  // --- FUNGSI TOGGLE NOTIFIKASI ---
   Future<void> _toggleNotifikasi(bool value) async {
     setState(() => _notifikasiAktif = value);
 
@@ -113,23 +115,21 @@ class _ProfilePageState extends State<ProfilePage> {
     }
   }
 
-  // --- FUNGSI INISIAL NAMA ---
   String _getInitials(String name) {
     if (name.isEmpty || name == 'WARGA BANK SAMPAH') return 'W';
-    
+
     final words = name.trim().split(RegExp(r'\s+'));
-    
+
     if (words.length >= 2) {
       return '${words[0][0]}${words[1][0]}'.toUpperCase();
     } else if (words.isNotEmpty && words[0].isNotEmpty) {
-      return words[0].length >= 2 
-          ? words[0].substring(0, 2).toUpperCase() 
+      return words[0].length >= 2
+          ? words[0].substring(0, 2).toUpperCase()
           : words[0][0].toUpperCase();
     }
     return 'W';
   }
 
-  // --- FUNGSI PILIH FOTO & UPLOAD ---
   Future<void> _pickAndUploadAvatar(ImageSource source) async {
     final ImagePicker picker = ImagePicker();
 
@@ -154,7 +154,9 @@ class _ProfilePageState extends State<ProfilePage> {
       request.headers['Authorization'] = 'Bearer $token';
       request.headers['Accept'] = 'application/json';
 
-      request.files.add(await http.MultipartFile.fromPath('avatar', image.path));
+      request.files.add(
+        await http.MultipartFile.fromPath('avatar', image.path),
+      );
 
       final streamedResponse = await request.send();
       final response = await http.Response.fromStream(streamedResponse);
@@ -165,10 +167,8 @@ class _ProfilePageState extends State<ProfilePage> {
         final data = jsonDecode(response.body);
         final rawAvatarUrl = data['avatar_url'];
 
-        final newAvatarUrl = rawAvatarUrl != null 
-            ? rawAvatarUrl.toString()
-                .replaceAll('127.0.0.1', '10.0.2.2')
-                .replaceAll('localhost', '10.0.2.2')
+        final newAvatarUrl = rawAvatarUrl != null
+            ? ApiService.fixImageUrl(rawAvatarUrl.toString())
             : null;
 
         if (newAvatarUrl != null) {
@@ -207,24 +207,37 @@ class _ProfilePageState extends State<ProfilePage> {
     }
   }
 
-  // --- DIALOG PILIH SUMBER FOTO ---
   void _showAvatarSourceDialog() {
     showModalBottomSheet(
       context: context,
+      backgroundColor: Colors.white,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
       builder: (context) => SafeArea(
         child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 20),
+          padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
+              Container(
+                width: 40,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: AppColors.border,
+                  borderRadius: BorderRadius.circular(4),
+                ),
+              ),
+              const SizedBox(height: 18),
               const Text(
                 "Pilih Foto Profil",
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.textDark,
+                ),
               ),
-              const SizedBox(height: 20),
+              const SizedBox(height: 22),
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                 children: [
@@ -260,19 +273,25 @@ class _ProfilePageState extends State<ProfilePage> {
   }) {
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(12),
+      borderRadius: BorderRadius.circular(16),
       child: Column(
         children: [
           Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: AppColors.primaryLight,
+            padding: const EdgeInsets.all(18),
+            decoration: const BoxDecoration(
+              color: AppColors.surfaceTint,
               shape: BoxShape.circle,
             ),
-            child: Icon(icon, size: 32, color: AppColors.primary),
+            child: Icon(icon, size: 30, color: AppColors.primary),
           ),
-          const SizedBox(height: 8),
-          Text(label, style: const TextStyle(fontWeight: FontWeight.w600)),
+          const SizedBox(height: 10),
+          Text(
+            label,
+            style: const TextStyle(
+              fontWeight: FontWeight.w600,
+              color: AppColors.textDark,
+            ),
+          ),
         ],
       ),
     );
@@ -281,7 +300,7 @@ class _ProfilePageState extends State<ProfilePage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: AppColors.surfaceGrey, // Background lebih lembut
       appBar: const PrimaryAppBar(
         title: "Profile",
         automaticallyImplyLeading: false,
@@ -291,128 +310,29 @@ class _ProfilePageState extends State<ProfilePage> {
           : SingleChildScrollView(
               child: Column(
                 children: [
-                  Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.only(bottom: 30),
-                    decoration: const BoxDecoration(
-                      color: AppColors.primary,
-                      borderRadius: BorderRadius.only(
-                        bottomLeft: Radius.circular(30),
-                        bottomRight: Radius.circular(30),
-                      ),
-                    ),
-                    child: Column(
-                      children: [
-                        const SizedBox(height: 10),
-                        
-                        // --- BAGIAN AVATAR ---
-                        Stack(
-                          children: [
-                            Container(
-                              width: 90,
-                              height: 90,
-                              decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                color: Colors.white,
-                                border: Border.all(color: Colors.white, width: 3),
-                                image: _avatarUrl != null && _avatarUrl!.isNotEmpty
-                                    ? DecorationImage(
-                                        image: NetworkImage(
-                                          _avatarUrl!.replaceAll('127.0.0.1', '10.0.2.2').replaceAll('localhost', '10.0.2.2'),
-                                        ),
-                                        fit: BoxFit.cover,
-                                        onError: (exception, stackTrace) {
-                                          debugPrint('Gagal memuat gambar: $exception');
-                                        },
-                                      )
-                                    : null,
-                              ),
-                              child: _avatarUrl == null || _avatarUrl!.isEmpty
-                                  ? Center(
-                                      child: Text(
-                                        _getInitials(_username),
-                                        style: const TextStyle(
-                                          fontSize: 30,
-                                          fontWeight: FontWeight.bold,
-                                          color: AppColors.primary,
-                                        ),
-                                      ),
-                                    )
-                                  : null,
-                            ),
-                            
-                            Positioned(
-                              bottom: 0,
-                              right: 0,
-                              child: GestureDetector(
-                                onTap: _showAvatarSourceDialog,
-                                child: Container(
-                                  padding: const EdgeInsets.all(4),
-                                  decoration: const BoxDecoration(
-                                    color: AppColors.primaryDark,
-                                    shape: BoxShape.circle,
-                                  ),
-                                  child: const Icon(Icons.add, color: Colors.white, size: 18),
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                        
-                        const SizedBox(height: 12),
-                        
-                        Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 20),
-                          child: Text(
-                            formatNamaRingkas(_username, maxCharLimit: 26),
-                            textAlign: TextAlign.center,
-                            style: const TextStyle(
-                              fontSize: 18,
-                              fontWeight: FontWeight.bold,
-                              color: Colors.white,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        
-                        const Text(
-                          "Nasabah Bank Sampah Sahabat Ibu",
-                          style: TextStyle(
-                            fontSize: 13,
-                            color: Colors.white70,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 20),
-
+                  _buildHeader(),
+                  const SizedBox(height: 16),
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 20),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text(
-                          "Akun",
-                          style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.muted),
-                        ),
-                        const SizedBox(height: 8),
-                        
+                        _buildSectionTitle("Akun"),
                         _MenuCard(
                           icon: Icons.person_outline,
                           title: "Informasi Pribadi",
                           onTap: () async {
                             final result = await Navigator.push(
                               context,
-                              MaterialPageRoute(builder: (_) => const PersonalInfoPage()),
+                              MaterialPageRoute(
+                                builder: (_) => const PersonalInfoPage(),
+                              ),
                             );
                             if (result == true) {
                               _loadProfileData();
                             }
                           },
                         ),
-
-                        // --- MENU BARU: REKENING BANK ---
                         _MenuCard(
                           icon: Icons.account_balance_outlined,
                           title: "Rekening Bank & E-Wallet",
@@ -428,7 +348,6 @@ class _ProfilePageState extends State<ProfilePage> {
                             }
                           },
                         ),
-                        
                         _MenuCard(
                           icon: Icons.lock_outline,
                           title: "Password",
@@ -441,45 +360,62 @@ class _ProfilePageState extends State<ProfilePage> {
                             );
                           },
                         ),
-                        
-                        // --- TOGGLE NOTIFIKASI ---
                         _MenuCard(
                           icon: Icons.notifications_none,
                           title: "Notifikasi",
                           trailing: Switch(
                             value: _notifikasiAktif,
                             onChanged: _toggleNotifikasi,
-                            activeColor: AppColors.primary,
+                            activeColor: Colors.white,
+                            activeTrackColor: AppColors.primary,
+                            inactiveThumbColor: Colors.white,
+                            inactiveTrackColor: AppColors.border,
+                            trackOutlineColor: WidgetStateProperty.resolveWith((
+                              states,
+                            ) {
+                              if (states.contains(WidgetState.selected)) {
+                                return AppColors.primary;
+                              }
+                              return AppColors.border;
+                            }),
                           ),
                           onTap: () {
                             _toggleNotifikasi(!_notifikasiAktif);
                           },
                         ),
                         const SizedBox(height: 20),
-                        
-                        const Text(
-                          "Preferensi",
-                          style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.muted),
-                        ),
-                        const SizedBox(height: 8),
-                        
+                        _buildSectionTitle("Preferensi"),
                         _MenuCard(
-                          icon: Icons.info_outline,
+                          icon: FluentIcons.info_24_regular,
                           title: "Tentang Kami",
-                          onTap: () {},
+                          onTap: () {
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => const AboutPage(),
+                              ),
+                            );
+                          },
                         ),
-                        
                         _MenuCard(
-                          icon: Icons.help_outline,
+                          icon: FluentIcons.question_circle_24_regular,
                           title: "Bantuan",
-                          onTap: () {},
+                          onTap: () {
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => const PusatBantuanPage(),
+                              ),
+                            );
+                          },
                         ),
-                        
+                        const SizedBox(height: 12),
                         _MenuCard(
                           icon: Icons.logout,
                           title: "Keluar",
                           titleColor: AppColors.danger,
                           iconColor: AppColors.danger,
+                          iconBgColor: AppColors.danger.withValues(alpha: 0.08),
                           onTap: () {
                             _showLogoutDialog(context);
                           },
@@ -494,44 +430,229 @@ class _ProfilePageState extends State<ProfilePage> {
     );
   }
 
+  // ======================= HEADER MODERN (FIXED) =======================
+  Widget _buildHeader() {
+    return Container(
+      width: double.infinity,
+      clipBehavior: Clip.antiAlias,
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [
+            AppColors.primary, // Disamakan dengan warna AppBar agar tidak ada garis batas
+            AppColors.primaryDark,
+          ],
+        ),
+        borderRadius: BorderRadius.only(
+          bottomLeft: Radius.circular(32),
+          bottomRight: Radius.circular(32),
+        ),
+      ),
+      child: Stack(
+        alignment: Alignment.center, // Penting agar isi Stack ke tengah
+        children: [
+          // Dekorasi lingkaran lembut
+          Positioned(
+            top: -40,
+            right: -20,
+            child: Container(
+              width: 150,
+              height: 150,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: Colors.white.withValues(alpha: 0.08),
+              ),
+            ),
+          ),
+          Positioned(
+            bottom: -60,
+            left: -40,
+            child: Container(
+              width: 170,
+              height: 170,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: Colors.white.withValues(alpha: 0.06),
+              ),
+            ),
+          ),
+          // KUNCI PERBAIKAN: Gunakan SizedBox agar lebarnya penuh dan konten ke tengah
+          SizedBox(
+            width: double.infinity,
+            child: Padding(
+              padding: const EdgeInsets.only(top: 16, bottom: 28),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  Stack(
+                    children: [
+                      Container(
+                        width: 104,
+                        height: 104,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: Colors.white,
+                          border: Border.all(color: Colors.white, width: 4),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withValues(alpha: 0.15),
+                              blurRadius: 20,
+                              offset: const Offset(0, 8),
+                            ),
+                          ],
+                          image: _avatarUrl != null && _avatarUrl!.isNotEmpty
+                              ? DecorationImage(
+                                  image: NetworkImage(
+                                    ApiService.fixImageUrl(_avatarUrl!),
+                                  ),
+                                  fit: BoxFit.cover,
+                                  onError: (exception, stackTrace) {
+                                    debugPrint(
+                                      'Gagal memuat gambar: $exception',
+                                    );
+                                  },
+                                )
+                              : null,
+                        ),
+                        child: _avatarUrl == null || _avatarUrl!.isEmpty
+                            ? Center(
+                                child: Text(
+                                  _getInitials(_username),
+                                  style: const TextStyle(
+                                    fontSize: 34,
+                                    fontWeight: FontWeight.bold,
+                                    color: AppColors.primary,
+                                  ),
+                                ),
+                              )
+                            : null,
+                      ),
+                      Positioned(
+                        bottom: 0,
+                        right: 0,
+                        child: GestureDetector(
+                          onTap: _showAvatarSourceDialog,
+                          child: Container(
+                            padding: const EdgeInsets.all(6),
+                            decoration: BoxDecoration(
+                              color: AppColors.primaryDark,
+                              shape: BoxShape.circle,
+                              border: Border.all(color: Colors.white, width: 2),
+                            ),
+                            child: const Icon(
+                              Icons.camera_alt_rounded,
+                              color: Colors.white,
+                              size: 14,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 24),
+                    child: Text(
+                      Formatters.formatNamaRingkas(
+                        _username,
+                        maxCharLimit: 26,
+                      ),
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.w700,
+                        color: Colors.white,
+                        letterSpacing: 0.5,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 6,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.2),
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: const Text(
+                      "Nasabah Bank Sampah Sahabat Ibu",
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: Colors.white,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSectionTitle(String title) {
+    return Padding(
+      padding: const EdgeInsets.only(left: 4, bottom: 12, top: 8),
+      child: Text(
+        title.toUpperCase(),
+        style: const TextStyle(
+          fontSize: 12,
+          fontWeight: FontWeight.w700,
+          letterSpacing: 1.5,
+          color: AppColors.muted,
+        ),
+      ),
+    );
+  }
+
+  // ======================= SKELETON =======================
   Widget _buildSkeleton() {
     return SingleChildScrollView(
       child: Column(
         children: [
           Container(
             width: double.infinity,
-            padding: const EdgeInsets.only(bottom: 30, top: 10),
+            padding: const EdgeInsets.only(bottom: 28, top: 16),
             decoration: const BoxDecoration(
-              color: AppColors.primary,
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [AppColors.primary, AppColors.primaryDark],
+              ),
               borderRadius: BorderRadius.only(
-                bottomLeft: Radius.circular(30),
-                bottomRight: Radius.circular(30),
+                bottomLeft: Radius.circular(32),
+                bottomRight: Radius.circular(32),
               ),
             ),
-            child: Column(
+            child: const Column(
               children: [
-                const SkeletonBox(width: 90, height: 90, borderRadius: 45),
-                const SizedBox(height: 12),
-                const SkeletonBox(width: 150, height: 20),
-                const SizedBox(height: 8),
-                SkeletonBox(width: 200, height: 14, borderRadius: 6),
+                SkeletonBox(width: 104, height: 104, borderRadius: 52),
+                SizedBox(height: 16),
+                SkeletonBox(width: 150, height: 22),
+                SizedBox(height: 10),
+                SkeletonBox(width: 200, height: 18, borderRadius: 20),
               ],
             ),
           ),
-          const SizedBox(height: 20),
+          const SizedBox(height: 16),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 20),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const SkeletonBox(width: 50, height: 14),
+                const SkeletonBox(width: 60, height: 14),
                 const SizedBox(height: 12),
                 _buildSkeletonMenu(),
                 _buildSkeletonMenu(),
                 _buildSkeletonMenu(),
                 _buildSkeletonMenu(),
                 const SizedBox(height: 20),
-                const SkeletonBox(width: 70, height: 14),
+                const SkeletonBox(width: 80, height: 14),
                 const SizedBox(height: 12),
                 _buildSkeletonMenu(),
                 _buildSkeletonMenu(),
@@ -546,18 +667,26 @@ class _ProfilePageState extends State<ProfilePage> {
 
   Widget _buildSkeletonMenu() {
     return Container(
-      margin: const EdgeInsets.only(bottom: 8),
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.border.withValues(alpha: 0.5)),
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.05),
+            blurRadius: 10,
+            offset: const Offset(0, 4),
+          ),
+        ],
       ),
       child: Row(
         children: [
-          const SkeletonBox(width: 22, height: 22, borderRadius: 4),
+          const SkeletonBox(width: 44, height: 44, borderRadius: 12),
           const SizedBox(width: 16),
-          const Expanded(child: SkeletonBox(width: double.infinity, height: 16)),
+          const Expanded(
+            child: SkeletonBox(width: double.infinity, height: 16),
+          ),
           const SizedBox(width: 16),
           const SkeletonBox(width: 20, height: 20, borderRadius: 4),
         ],
@@ -565,6 +694,7 @@ class _ProfilePageState extends State<ProfilePage> {
     );
   }
 
+  // ======================= MENU CARD MODERN =======================
   Widget _MenuCard({
     required IconData icon,
     required String title,
@@ -572,23 +702,66 @@ class _ProfilePageState extends State<ProfilePage> {
     required VoidCallback onTap,
     Color? titleColor,
     Color? iconColor,
+    Color? iconBgColor,
   }) {
+    final effectiveIconColor = iconColor ?? AppColors.primary;
+    final effectiveIconBg = iconBgColor ?? AppColors.primarySoft;
+
     return Container(
-      margin: const EdgeInsets.only(bottom: 8),
+      margin: const EdgeInsets.only(bottom: 12),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.border.withValues(alpha: 0.5)),
+        borderRadius: BorderRadius.circular(16),
+        // Shadow ditebalkan sedikit agar card lebih menonjol dari background
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.06),
+            blurRadius: 16,
+            offset: const Offset(0, 4),
+          ),
+        ],
       ),
-      child: ListTile(
-        onTap: onTap,
-        leading: Icon(icon, color: iconColor ?? AppColors.textDark, size: 22),
-        title: Text(
-          title,
-          style: TextStyle(fontSize: 14, color: titleColor ?? AppColors.textDark),
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(16),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(16),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+            child: Row(
+              children: [
+                Container(
+                  width: 44,
+                  height: 44,
+                  decoration: BoxDecoration(
+                    color: effectiveIconBg,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Icon(icon, color: effectiveIconColor, size: 22),
+                ),
+                const SizedBox(width: 16),
+                Expanded(
+                  child: Text(
+                    title,
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
+                      color: titleColor ?? AppColors.textDark,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                trailing ??
+                    const Icon(
+                      Icons.chevron_right_rounded,
+                      color: AppColors.muted,
+                      size: 24,
+                    ),
+              ],
+            ),
+          ),
         ),
-        trailing: trailing ?? const Icon(Icons.chevron_right, color: AppColors.muted, size: 20),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       ),
     );
   }
@@ -601,7 +774,11 @@ class _ProfilePageState extends State<ProfilePage> {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         title: const Text(
           "Konfirmasi Logout",
-          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18, color: AppColors.textDark),
+          style: TextStyle(
+            fontWeight: FontWeight.bold,
+            fontSize: 18,
+            color: AppColors.textDark,
+          ),
         ),
         content: const Text(
           "Apakah Anda yakin ingin keluar?",
@@ -610,10 +787,17 @@ class _ProfilePageState extends State<ProfilePage> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text("Batal", style: TextStyle(color: AppColors.muted)),
+            child: const Text(
+              "Batal",
+              style: TextStyle(color: AppColors.muted),
+            ),
           ),
           ElevatedButton(
             onPressed: () async {
+              try {
+                await ApiService.post('logout', body: jsonEncode({}));
+              } catch (_) {}
+
               final prefs = await SharedPreferences.getInstance();
               await prefs.clear();
 

@@ -1,9 +1,12 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/app_colors.dart';
+import '../../core/formatters.dart';
 import '../../services/api_service.dart';
+import '../../widgets/app_dropdown_field.dart';
 import '../../widgets/primary_app_bar.dart';
 import '../../widgets/primary_button.dart';
 import '../../widgets/skeleton_box.dart';
@@ -21,17 +24,15 @@ class _BankAccountPageState extends State<BankAccountPage> {
   bool _isLoading = true;
   bool _isSaving = false;
 
-  // Data profil existing
   String _currentUsername = '';
+  String _currentEmail = '';
   String _currentNama = '';
   String _statusRekening = 'unverified';
 
-  // Form Controllers & State
   String? _selectedBank;
   final TextEditingController _nomorRekeningController = TextEditingController();
   final TextEditingController _namaPemilikController = TextEditingController();
 
-  // Daftar Pilihan Bank & E-Wallet
   final List<String> _bankOptions = [
     'Bank BCA',
     'Bank BRI',
@@ -58,22 +59,26 @@ class _BankAccountPageState extends State<BankAccountPage> {
     super.dispose();
   }
 
-  // --- AMBIL DATA DARI API ---
   Future<void> _loadBankAccountData() async {
     setState(() => _isLoading = true);
     try {
+      final prefs = await SharedPreferences.getInstance();
       final response = await ApiService.get('me');
       if (response.statusCode == 200) {
         final data = jsonDecode(response.body)['data'];
         final profil = data['profil'] ?? {};
 
-        _currentUsername = data['username'] ?? '';
+        _currentUsername = data['username'] ?? prefs.getString('username') ?? '';
+        _currentEmail = data['email'] ?? prefs.getString('email') ?? '';
         _currentNama = profil['nama'] ?? '';
         _statusRekening = profil['status_rekening']?.toString() ?? 'unverified';
 
-        final bankExisting = profil['nama_bank_ewallet']?.toString().trim() ?? '';
-        final noRekExisting = profil['nomor_rekening']?.toString().trim() ?? '';
-        final namaPemilikExisting = profil['nama_pemilik_rekening']?.toString().trim() ?? '';
+        final bankExisting =
+            profil['nama_bank_ewallet']?.toString().trim() ?? '';
+        final noRekExisting =
+            profil['nomor_rekening']?.toString().trim() ?? '';
+        final namaPemilikExisting =
+            profil['nama_pemilik_rekening']?.toString().trim() ?? '';
 
         setState(() {
           if (bankExisting.isNotEmpty && bankExisting != 'null') {
@@ -87,10 +92,12 @@ class _BankAccountPageState extends State<BankAccountPage> {
             _selectedBank = null;
           }
 
-          _nomorRekeningController.text = (noRekExisting != 'null') ? noRekExisting : '';
-          _namaPemilikController.text = (namaPemilikExisting.isNotEmpty && namaPemilikExisting != 'null')
-              ? namaPemilikExisting
-              : _currentNama;
+          _nomorRekeningController.text =
+              (noRekExisting != 'null') ? _stripNonDigits(noRekExisting) : '';
+          _namaPemilikController.text =
+              (namaPemilikExisting.isNotEmpty && namaPemilikExisting != 'null')
+                  ? namaPemilikExisting
+                  : _currentNama;
           _isLoading = false;
         });
       } else {
@@ -102,22 +109,15 @@ class _BankAccountPageState extends State<BankAccountPage> {
     }
   }
 
-  // --- HELPER FORMAT NOMOR REKENING (SPASI SETIAP 4 ANGKA) ---
-  String _formatSpacedRekening(String raw) {
-    final clean = raw.replaceAll(RegExp(r'\D'), '');
-    if (clean.isEmpty) return '-';
+  String _stripNonDigits(String raw) => raw.replaceAll(RegExp(r'\D'), '');
 
-    final buffer = StringBuffer();
-    for (int i = 0; i < clean.length; i++) {
-      if (i > 0 && i % 4 == 0) {
-        buffer.write('  ');
-      }
-      buffer.write(clean[i]);
-    }
-    return buffer.toString();
+  int _maxDigitsForBank(String? bank) {
+    if (bank == null || bank.isEmpty) return 16;
+    final ewallet = ['GoPay', 'OVO', 'DANA', 'ShopeePay', 'LinkAja'];
+    if (ewallet.contains(bank)) return 13;
+    return 16;
   }
 
-  // --- SIMPAN DATA REKENING ---
   Future<void> _saveBankAccount() async {
     if (!_formKey.currentState!.validate()) return;
 
@@ -126,9 +126,10 @@ class _BankAccountPageState extends State<BankAccountPage> {
     try {
       final payload = {
         'username': _currentUsername,
+        'email': _currentEmail,
         'nama': _currentNama,
         'nama_bank_ewallet': _selectedBank ?? '',
-        'nomor_rekening': _nomorRekeningController.text.trim(),
+        'nomor_rekening': _stripNonDigits(_nomorRekeningController.text),
         'nama_pemilik_rekening': _namaPemilikController.text.trim(),
       };
 
@@ -142,6 +143,18 @@ class _BankAccountPageState extends State<BankAccountPage> {
       if (!mounted) return;
 
       if (response.statusCode == 200 && data['status'] == 'success') {
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.setString('nama_bank_ewallet', _selectedBank ?? '');
+        await prefs.setString(
+          'nomor_rekening',
+          _stripNonDigits(_nomorRekeningController.text),
+        );
+        await prefs.setString(
+          'nama_pemilik_rekening',
+          _namaPemilikController.text.trim(),
+        );
+
+        if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text("Data rekening berhasil diperbarui!"),
@@ -173,7 +186,7 @@ class _BankAccountPageState extends State<BankAccountPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF6F8FA),
+      backgroundColor: AppColors.surfaceGrey,
       appBar: const PrimaryAppBar(
         title: "Rekening Bank Tujuan",
         automaticallyImplyLeading: true,
@@ -186,25 +199,22 @@ class _BankAccountPageState extends State<BankAccountPage> {
                 key: _formKey,
                 child: Column(
                   children: [
-                    // --- 1. KARTU REKENING TERDAFTAR ---
                     _buildBankCardHeader(),
                     const SizedBox(height: 16),
-
-                    // --- 2. BANNER INFORMASI / PERINGATAN ---
                     _buildWarningBanner(),
                     const SizedBox(height: 20),
-
-                    // --- 3. CONTAINER FORMULIR ---
                     Container(
                       padding: const EdgeInsets.all(20),
                       decoration: BoxDecoration(
                         color: Colors.white,
                         borderRadius: BorderRadius.circular(20),
-                        border: Border.all(color: Colors.black.withOpacity(0.05)),
+                        border: Border.all(
+                          color: AppColors.border.withValues(alpha: 0.7),
+                        ),
                         boxShadow: [
                           BoxShadow(
-                            color: Colors.black.withOpacity(0.02),
-                            blurRadius: 10,
+                            color: AppColors.text.withValues(alpha: 0.03),
+                            blurRadius: 12,
                             offset: const Offset(0, 4),
                           ),
                         ],
@@ -212,37 +222,32 @@ class _BankAccountPageState extends State<BankAccountPage> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          // Dropdown Bank
-                          const Text(
-                            "Pilih Bank / E-Wallet",
-                            style: TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w600,
-                              color: Color(0xFF2D3748),
-                            ),
-                          ),
-                          const SizedBox(height: 8),
-                          DropdownButtonFormField<String>(
+                          // ===== Dropdown Bank / E-Wallet Modern =====
+                          AppDropdownField<String>(
+                            label: "Pilih Bank / E-Wallet",
+                            hint: "Pilih Bank atau E-Wallet",
                             value: _selectedBank,
-                            hint: const Text(
-                              "Pilih Bank atau E-Wallet",
-                              style: TextStyle(color: AppColors.muted, fontSize: 14),
-                            ),
-                            icon: const Icon(Icons.keyboard_arrow_down, color: Color(0xFF4A5568)),
-                            decoration: _inputDecoration(),
-                            style: const TextStyle(
-                              fontSize: 14,
-                              color: Color(0xFF2D3748),
-                              fontWeight: FontWeight.w500,
-                            ),
-                            items: _bankOptions.map((bank) {
-                              return DropdownMenuItem(
-                                value: bank,
-                                child: Text(bank),
-                              );
-                            }).toList(),
+                            items: _bankOptions,
                             onChanged: (val) {
-                              setState(() => _selectedBank = val);
+                              setState(() {
+                                _selectedBank = val;
+                                final max = _maxDigitsForBank(val);
+                                final digits = _stripNonDigits(
+                                  _nomorRekeningController.text,
+                                );
+                                if (digits.length > max) {
+                                  final truncated = digits.substring(0, max);
+                                  final spaced =
+                                      Formatters.rekening(truncated);
+                                  _nomorRekeningController.value =
+                                      TextEditingValue(
+                                    text: spaced,
+                                    selection: TextSelection.collapsed(
+                                      offset: spaced.length,
+                                    ),
+                                  );
+                                }
+                              });
                             },
                             validator: (val) {
                               if (val == null || val.isEmpty) {
@@ -251,47 +256,62 @@ class _BankAccountPageState extends State<BankAccountPage> {
                               return null;
                             },
                           ),
+
                           const SizedBox(height: 16),
 
-                          // Nomor Rekening
+                          // ===== Nomor Rekening =====
                           const Text(
                             "Nomor Rekening / HP",
                             style: TextStyle(
                               fontSize: 13,
                               fontWeight: FontWeight.w600,
-                              color: Color(0xFF2D3748),
+                              color: AppColors.textDark,
                             ),
                           ),
                           const SizedBox(height: 8),
                           TextFormField(
                             controller: _nomorRekeningController,
                             keyboardType: TextInputType.number,
-                            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                            inputFormatters: [
+                              _SpacedRekeningFormatter(
+                                maxDigits: _maxDigitsForBank(_selectedBank),
+                              ),
+                            ],
                             style: const TextStyle(
                               fontSize: 14,
                               fontWeight: FontWeight.w500,
-                              color: Color(0xFF2D3748),
+                              color: AppColors.textDark,
+                              letterSpacing: 0.5,
                             ),
                             decoration: _inputDecoration(
-                              hint: "Contoh: 889920201772",
+                              hint: "Contoh: 8899  2020  1772",
                             ),
                             onChanged: (_) => setState(() {}),
                             validator: (val) {
-                              if (val == null || val.trim().isEmpty) {
+                              final digits = _stripNonDigits(val ?? '');
+                              if (digits.isEmpty) {
                                 return "Nomor rekening wajib diisi";
+                              }
+                              final max = _maxDigitsForBank(_selectedBank);
+                              if (digits.length < 6) {
+                                return "Nomor rekening minimal 6 digit";
+                              }
+                              if (digits.length > max) {
+                                return "Nomor rekening maksimal $max digit";
                               }
                               return null;
                             },
                           ),
+
                           const SizedBox(height: 16),
 
-                          // Nama Pemilik Rekening
+                          // ===== Nama Pemilik =====
                           const Text(
                             "Nama Pemilik Rekening",
                             style: TextStyle(
                               fontSize: 13,
                               fontWeight: FontWeight.w600,
-                              color: Color(0xFF2D3748),
+                              color: AppColors.textDark,
                             ),
                           ),
                           const SizedBox(height: 8),
@@ -301,7 +321,7 @@ class _BankAccountPageState extends State<BankAccountPage> {
                             style: const TextStyle(
                               fontSize: 14,
                               fontWeight: FontWeight.w500,
-                              color: Color(0xFF2D3748),
+                              color: AppColors.textDark,
                             ),
                             decoration: _inputDecoration(
                               hint: "Nama sesuai rekening",
@@ -314,9 +334,8 @@ class _BankAccountPageState extends State<BankAccountPage> {
                               return null;
                             },
                           ),
-                          const SizedBox(height: 24),
 
-                          // --- 4. PRIMARY BUTTON ---
+                          const SizedBox(height: 24),
                           PrimaryButton(
                             text: "Simpan Perubahan",
                             isLoading: _isSaving,
@@ -333,14 +352,13 @@ class _BankAccountPageState extends State<BankAccountPage> {
     );
   }
 
-  // --- WIDGET KARTU DIGITAL GREEN DENGAN IKON TERAMPIL ---
   Widget _buildBankCardHeader() {
     final bank = (_selectedBank != null && _selectedBank!.isNotEmpty)
         ? _selectedBank!
         : 'Belum Terdaftar';
 
     final rawNoRek = _nomorRekeningController.text.trim();
-    final noRekFormatted = _formatSpacedRekening(rawNoRek);
+    final noRekFormatted = Formatters.rekening(rawNoRek);
 
     final rawNama = _namaPemilikController.text.trim();
     final nama = rawNama.isNotEmpty
@@ -359,149 +377,213 @@ class _BankAccountPageState extends State<BankAccountPage> {
 
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: const Color(0xFF007A5E),
-        borderRadius: BorderRadius.circular(20),
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            AppColors.primaryDark,
+            AppColors.primary,
+            AppColors.primaryLight,
+          ],
+          stops: [0.0, 0.62, 1.0],
+        ),
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(
+          color: Colors.white.withValues(alpha: 0.25),
+          width: 1,
+        ),
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFF007A5E).withOpacity(0.25),
-            blurRadius: 12,
-            offset: const Offset(0, 6),
+            color: AppColors.primaryDark.withValues(alpha: 0.28),
+            blurRadius: 18,
+            offset: const Offset(0, 8),
           ),
         ],
       ),
-      child: Stack(
-        children: [
-          // --- IKON WATERMARK SISI KANAN KARTU (TELAH DIPERBAIKI) ---
-          Positioned(
-            right: 10,
-            bottom: 10,
-            child: Icon(
-              isEwallet
-                  ? Icons.account_balance_wallet_rounded
-                  : Icons.credit_card_rounded,
-              size: 80,
-              color: Colors.white.withOpacity(0.18),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(22),
+        child: Stack(
+          children: [
+            // Ornamen lingkaran modern di latar belakang kartu
+            Positioned(
+              right: -28,
+              top: -32,
+              child: Container(
+                width: 130,
+                height: 130,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: Colors.white.withValues(alpha: 0.08),
+                ),
+              ),
             ),
-          ),
+            Positioned(
+              right: 36,
+              bottom: -48,
+              child: Container(
+                width: 120,
+                height: 120,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: AppColors.accent.withValues(alpha: 0.14),
+                ),
+              ),
+            ),
+            Positioned(
+              right: 16,
+              bottom: 14,
+              child: Icon(
+                isEwallet
+                    ? Icons.account_balance_wallet_rounded
+                    : Icons.credit_card_rounded,
+                size: 74,
+                color: Colors.white.withValues(alpha: 0.14),
+              ),
+            ),
 
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            // Konten Utama Kartu
+            Padding(
+              padding: const EdgeInsets.all(20),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
-                    "REKENING TERDAFTAR",
-                    style: TextStyle(
-                      color: Colors.white70,
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600,
-                      letterSpacing: 0.5,
-                    ),
-                  ),
-
-                  // BADGE STATUS VERIFIKASI
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                    decoration: BoxDecoration(
-                      color: Colors.white.withOpacity(0.18),
-                      borderRadius: BorderRadius.circular(20),
-                      border: Border.all(color: Colors.white30, width: 1),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          isTerverifikasi
-                              ? Icons.check_circle
-                              : Icons.account_balance_wallet_outlined,
-                          color: Colors.white,
-                          size: 14,
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        "REKENING TERDAFTAR",
+                        style: TextStyle(
+                          color: Colors.white.withValues(alpha: 0.85),
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: 0.8,
                         ),
-                        const SizedBox(width: 5),
-                        Text(
-                          isTerverifikasi ? "Terverifikasi" : "Belum Terverifikasi",
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 11,
-                            fontWeight: FontWeight.w500,
+                      ),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: isTerverifikasi
+                              ? AppColors.accent.withValues(alpha: 0.26)
+                              : Colors.white.withValues(alpha: 0.16),
+                          borderRadius: BorderRadius.circular(20),
+                          border: Border.all(
+                            color: Colors.white.withValues(alpha: 0.35),
+                            width: 1,
                           ),
                         ),
-                      ],
-                    ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              isTerverifikasi
+                                  ? Icons.verified_rounded
+                                  : Icons.schedule_rounded,
+                              color: Colors.white,
+                              size: 13,
+                            ),
+                            const SizedBox(width: 5),
+                            Text(
+                              isTerverifikasi
+                                  ? "Terverifikasi"
+                                  : "Belum Terverifikasi",
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 11,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
                   ),
-                ],
-              ),
-              const SizedBox(height: 14),
-
-              // NAMA BANK BESERTA IKON UTAMA
-              Row(
-                children: [
-                  Icon(
-                    isEwallet ? Icons.account_balance_wallet : Icons.account_balance,
-                    color: Colors.white,
-                    size: 22,
+                  const SizedBox(height: 16),
+                  Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(8),
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.18),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Icon(
+                          isEwallet
+                              ? Icons.account_balance_wallet_rounded
+                              : Icons.account_balance_rounded,
+                          color: Colors.white,
+                          size: 20,
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          bank,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 19,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: 0.2,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
-                  const SizedBox(width: 8),
+                  const SizedBox(height: 18),
                   Text(
-                    bank,
+                    noRekFormatted,
                     style: const TextStyle(
                       color: Colors.white,
-                      fontSize: 20,
-                      fontWeight: FontWeight.bold,
+                      fontSize: 18,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 1.6,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    "a.n. $nama",
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: Colors.white.withValues(alpha: 0.85),
+                      fontSize: 12,
+                      fontWeight: FontWeight.w500,
                     ),
                   ),
                 ],
               ),
-              const SizedBox(height: 18),
-
-              // NOMOR REKENING DENGAN SPASI PER 4 ANGKA
-              Text(
-                noRekFormatted,
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 18,
-                  fontWeight: FontWeight.w600,
-                  letterSpacing: 1.5,
-                ),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                "a.n. $nama",
-                style: const TextStyle(
-                  color: Colors.white70,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-            ],
-          ),
-        ],
+            ),
+          ],
+        ),
       ),
     );
   }
 
-  // --- WIDGET BANNER WARNING KUNING ---
   Widget _buildWarningBanner() {
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: const Color(0xFFFFFBEB),
+        color: AppColors.warningBg,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: const Color(0xFFFDE68A)),
+        border: Border.all(
+          color: AppColors.warningText.withValues(alpha: 0.25),
+        ),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Container(
-            padding: const EdgeInsets.all(2),
+            padding: const EdgeInsets.all(3),
             decoration: const BoxDecoration(
-              color: Color(0xFFD97706),
+              color: AppColors.warningText,
               shape: BoxShape.circle,
             ),
-            child: const Icon(Icons.info, color: Colors.white, size: 14),
+            child: const Icon(Icons.info_rounded, color: Colors.white, size: 13),
           ),
           const SizedBox(width: 10),
           Expanded(
@@ -509,7 +591,7 @@ class _BankAccountPageState extends State<BankAccountPage> {
               TextSpan(
                 style: const TextStyle(
                   fontSize: 12,
-                  color: Color(0xFF92400E),
+                  color: AppColors.warningText,
                   height: 1.4,
                 ),
                 children: const [
@@ -519,7 +601,8 @@ class _BankAccountPageState extends State<BankAccountPage> {
                     style: TextStyle(fontWeight: FontWeight.bold),
                   ),
                   TextSpan(
-                    text: " dengan nama akun Anda untuk kelancaran penarikan saldo sampah.",
+                    text:
+                        " dengan nama akun Anda untuk kelancaran penarikan saldo sampah.",
                   ),
                 ],
               ),
@@ -530,47 +613,90 @@ class _BankAccountPageState extends State<BankAccountPage> {
     );
   }
 
-  // --- STYLING DEKORASI INPUT ---
   InputDecoration _inputDecoration({String? hint}) {
     return InputDecoration(
       hintText: hint,
-      hintStyle: const TextStyle(color: AppColors.muted, fontSize: 13),
+      hintStyle: const TextStyle(color: AppColors.hint, fontSize: 13),
       contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       filled: true,
-      fillColor: const Color(0xFFF8FAFC),
+      fillColor: AppColors.surfaceGrey,
       enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(10),
-        borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+        borderRadius: BorderRadius.circular(12),
+        borderSide: const BorderSide(color: AppColors.border),
       ),
       focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(12),
         borderSide: const BorderSide(color: AppColors.primary, width: 1.5),
       ),
       errorBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(12),
         borderSide: const BorderSide(color: AppColors.danger),
       ),
       focusedErrorBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(12),
         borderSide: const BorderSide(color: AppColors.danger, width: 1.5),
       ),
     );
   }
 
-  // --- SKELETON LOADING ---
   Widget _buildSkeleton() {
-    return Padding(
-      padding: const EdgeInsets.all(20),
+    return const Padding(
+      padding: EdgeInsets.all(20),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
-        children: const [
-          SkeletonBox(width: double.infinity, height: 160, borderRadius: 20),
+        children: [
+          SkeletonBox(width: double.infinity, height: 168, borderRadius: 22),
           SizedBox(height: 16),
           SkeletonBox(width: double.infinity, height: 60, borderRadius: 14),
           SizedBox(height: 20),
           SkeletonBox(width: double.infinity, height: 300, borderRadius: 20),
         ],
       ),
+    );
+  }
+}
+
+class _SpacedRekeningFormatter extends TextInputFormatter {
+  final int maxDigits;
+
+  const _SpacedRekeningFormatter({this.maxDigits = 16});
+
+  @override
+  TextEditingValue formatEditUpdate(
+    TextEditingValue oldValue,
+    TextEditingValue newValue,
+  ) {
+    var digits = newValue.text.replaceAll(RegExp(r'\D'), '');
+
+    if (digits.length > maxDigits) {
+      digits = digits.substring(0, maxDigits);
+    }
+
+    final buffer = StringBuffer();
+    for (int i = 0; i < digits.length; i++) {
+      if (i > 0 && i % 4 == 0) buffer.write('  ');
+      buffer.write(digits[i]);
+    }
+    final formatted = buffer.toString();
+
+    final oldDigitsBeforeCursor = newValue.text
+        .substring(
+          0,
+          newValue.selection.baseOffset.clamp(0, newValue.text.length),
+        )
+        .replaceAll(RegExp(r'\D'), '')
+        .length;
+
+    int newOffset = 0;
+    int digitCount = 0;
+    while (newOffset < formatted.length && digitCount < oldDigitsBeforeCursor) {
+      if (RegExp(r'\d').hasMatch(formatted[newOffset])) digitCount++;
+      newOffset++;
+    }
+
+    return TextEditingValue(
+      text: formatted,
+      selection: TextSelection.collapsed(offset: newOffset),
     );
   }
 }

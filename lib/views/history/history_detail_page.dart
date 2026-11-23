@@ -1,10 +1,12 @@
 // lib/views/history/history_detail_page.dart
 import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/app_colors.dart';
 import '../../core/helpers/transaction_helpers.dart';
+import '../../core/formatters.dart';
 import '../../models/transaksi_model.dart';
 import '../../widgets/primary_app_bar.dart';
 import '../../widgets/skeleton_box.dart';
@@ -34,7 +36,6 @@ class _DetailHistoryPageState extends State<DetailHistoryPage> {
     _resolveNamaWarga();
   }
 
-  /// Konversi status string dari backend secara fleksibel & akurat
   StatusSetoran _parseStatus(String statusStr) {
     final s = statusStr.toLowerCase().trim();
     if (s.contains('tolak') ||
@@ -53,11 +54,9 @@ class _DetailHistoryPageState extends State<DetailHistoryPage> {
     return StatusSetoran.diterima;
   }
 
-  /// Mengambil nama warga asli dari SharedPreferences/UserModel jika dari API berupa ID
   Future<void> _resolveNamaWarga() async {
     String resolvedName = '';
 
-    // 1. Cek parameter opsional namaWarga yang dikirim ke widget
     if (widget.namaWarga != null && widget.namaWarga!.trim().isNotEmpty) {
       final p = widget.namaWarga!.trim();
       if (!_isIdString(p)) {
@@ -65,12 +64,10 @@ class _DetailHistoryPageState extends State<DetailHistoryPage> {
       }
     }
 
-    // 2. Cek SharedPreferences (karena nama warga yang login tersimpan di sini)
     if (resolvedName.isEmpty) {
       try {
         final prefs = await SharedPreferences.getInstance();
 
-        // A. Cek kunci string langsung
         const stringKeys = [
           'nama_warga',
           'nama',
@@ -89,7 +86,6 @@ class _DetailHistoryPageState extends State<DetailHistoryPage> {
           }
         }
 
-        // B. Jika tidak ketemu, coba decode objek JSON 'user' / 'user_data' / 'userData'
         if (resolvedName.isEmpty) {
           const jsonKeys = ['user', 'user_data', 'userData', 'auth_user'];
           for (final jsonKey in jsonKeys) {
@@ -98,7 +94,6 @@ class _DetailHistoryPageState extends State<DetailHistoryPage> {
               try {
                 final Map<String, dynamic> map = jsonDecode(jsonStr);
 
-                // Cek profil.nama (sesuai WargaModel)
                 if (map['profil'] is Map<String, dynamic>) {
                   final profil = map['profil'] as Map<String, dynamic>;
                   final namaProfil = profil['nama']?.toString().trim();
@@ -110,7 +105,6 @@ class _DetailHistoryPageState extends State<DetailHistoryPage> {
                   }
                 }
 
-                // Cek field nama / username / name di level utama JSON
                 final namaDirect = map['nama']?.toString().trim() ??
                     map['username']?.toString().trim() ??
                     map['name']?.toString().trim();
@@ -129,7 +123,6 @@ class _DetailHistoryPageState extends State<DetailHistoryPage> {
       }
     }
 
-    // 3. Cek transaksi.namaNasabah jika bukan berupa ID
     if (resolvedName.isEmpty) {
       final raw = widget.transaksi.namaNasabah.trim();
       if (raw.isNotEmpty && !_isIdString(raw)) {
@@ -137,7 +130,6 @@ class _DetailHistoryPageState extends State<DetailHistoryPage> {
       }
     }
 
-    // 4. Fallback default jika nama tidak ditemukan
     if (resolvedName.isEmpty) {
       resolvedName = 'Nasabah';
     }
@@ -149,7 +141,6 @@ class _DetailHistoryPageState extends State<DetailHistoryPage> {
     });
   }
 
-  /// Memeriksa apakah sebuah teks merupakan ID (angka, awalan ID-, WRG-, dll)
   bool _isIdString(String str) {
     final s = str.trim().toLowerCase();
     if (s.isEmpty) return true;
@@ -164,19 +155,22 @@ class _DetailHistoryPageState extends State<DetailHistoryPage> {
     final status = _parseStatus(widget.transaksi.status);
 
     return Scaffold(
-      backgroundColor: Colors.grey[50],
+      backgroundColor: AppColors.surfaceGrey,
       appBar: const PrimaryAppBar(title: 'Riwayat Transaksi'),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(16, 20, 16, 32),
-        child: AnimatedSwitcher(
-          duration: const Duration(milliseconds: 300),
-          child: _loadingName
-              ? const _ReceiptSkeleton()
-              : _Receipt(
-                  transaksi: widget.transaksi,
-                  status: status,
-                  namaWarga: _displayName,
-                ),
+      body: SafeArea(
+        top: false,
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(16, 20, 16, 32),
+          child: AnimatedSwitcher(
+            duration: const Duration(milliseconds: 300),
+            child: _loadingName
+                ? const _ReceiptSkeleton()
+                : _Receipt(
+                    transaksi: widget.transaksi,
+                    status: status,
+                    namaWarga: _displayName,
+                  ),
+          ),
         ),
       ),
     );
@@ -196,13 +190,12 @@ class _ReceiptSkeleton extends StatelessWidget {
       clipper: const _ZigzagClipper(),
       color: Colors.white,
       elevation: 3,
-      shadowColor: Colors.black26,
+      shadowColor: AppColors.primaryDark.withOpacity(0.12),
       child: Padding(
         padding: const EdgeInsets.fromLTRB(18, 30, 18, 30),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            // Header Skeleton
             const Row(
               children: [
                 SkeletonBox(width: 38, height: 38, borderRadius: 19),
@@ -231,7 +224,6 @@ class _ReceiptSkeleton extends StatelessWidget {
             const _DashedDivider(),
             const SizedBox(height: 14),
 
-            // Info Row Skeleton (Tanggal & Nama)
             Row(
               children: [
                 const Expanded(
@@ -355,7 +347,7 @@ class _Receipt extends StatelessWidget {
       clipper: const _ZigzagClipper(),
       color: Colors.white,
       elevation: 3,
-      shadowColor: Colors.black26,
+      shadowColor: AppColors.primaryDark.withOpacity(0.12),
       child: Padding(
         padding: const EdgeInsets.fromLTRB(18, 30, 18, 30),
         child: Column(
@@ -408,12 +400,12 @@ class _Receipt extends StatelessWidget {
                 width: 38,
                 height: 38,
                 decoration: const BoxDecoration(
-                  color: AppColors.primaryLight,
+                  color: AppColors.surfaceTint,
                   shape: BoxShape.circle,
                 ),
                 child: const Icon(
-                  Icons.recycling_rounded,
-                  color: AppColors.primary,
+                  FluentIcons.recycle_20_filled,
+                  color: AppColors.accent,
                   size: 22,
                 ),
               ),
@@ -450,7 +442,7 @@ class _Receipt extends StatelessWidget {
           children: [
             const Text(
               'Bukti Setor Sampah',
-              style: TextStyle(fontSize: 10.5, color: Colors.black45),
+              style: TextStyle(fontSize: 10.5, color: AppColors.subtitle),
             ),
             const SizedBox(height: 2),
             Text(
@@ -458,7 +450,7 @@ class _Receipt extends StatelessWidget {
               style: const TextStyle(
                 fontSize: 11,
                 fontWeight: FontWeight.bold,
-                color: Colors.black87,
+                color: AppColors.text,
               ),
             ),
           ],
@@ -472,7 +464,7 @@ class _Receipt extends StatelessWidget {
       children: [
         Expanded(
           child: _InfoCell(
-            icon: Icons.calendar_month_rounded,
+            icon: FluentIcons.calendar_ltr_24_regular,
             label: 'Tanggal',
             value: formatTanggal(transaksi.tanggal),
           ),
@@ -485,9 +477,9 @@ class _Receipt extends StatelessWidget {
         ),
         Expanded(
           child: _InfoCell(
-            icon: Icons.person_rounded,
+            icon: FluentIcons.person_24_regular,
             label: 'Nama',
-            value: formatNamaRingkas(namaWarga),
+            value: Formatters.formatNamaRingkas(namaWarga),
           ),
         ),
       ],
@@ -498,7 +490,7 @@ class _Receipt extends StatelessWidget {
     const headerStyle = TextStyle(
       fontSize: 11,
       fontWeight: FontWeight.bold,
-      color: Colors.black54,
+      color: AppColors.subtitle,
     );
     const cellStyle = TextStyle(fontSize: 12, color: AppColors.text);
 
@@ -508,7 +500,7 @@ class _Receipt extends StatelessWidget {
         child: Center(
           child: Text(
             'Tidak ada rincian item.',
-            style: TextStyle(fontSize: 12, color: Colors.black45),
+            style: TextStyle(fontSize: 12, color: AppColors.subtitle),
           ),
         ),
       );
@@ -558,7 +550,10 @@ class _Receipt extends StatelessWidget {
                       ),
                       Text(
                         '${formatRupiah(item.hargaSatuan)}/${item.satuan}',
-                        style: const TextStyle(fontSize: 10.5, color: Colors.black45),
+                        style: const TextStyle(
+                          fontSize: 10.5,
+                          color: AppColors.subtitle,
+                        ),
                       ),
                     ],
                   ),
@@ -595,7 +590,7 @@ class _Receipt extends StatelessWidget {
           style: TextStyle(
             fontSize: 13,
             fontWeight: FontWeight.w700,
-            color: AppColors.primary,
+            color: AppColors.primaryDark,
           ),
         ),
         const SizedBox(height: 6),
@@ -608,7 +603,7 @@ class _Receipt extends StatelessWidget {
               child: Text(
                 'Bersama kita wujudkan lingkungan yang lebih baik',
                 textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 10.5, color: Colors.black45),
+                style: TextStyle(fontSize: 10.5, color: AppColors.subtitle),
               ),
             ),
             const SizedBox(width: 8),
@@ -616,7 +611,11 @@ class _Receipt extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 10),
-        const Icon(Icons.eco_rounded, color: AppColors.primary, size: 22),
+        const Icon(
+          FluentIcons.leaf_two_24_filled,
+          color: AppColors.accent,
+          size: 22,
+        ),
       ],
     );
   }
@@ -636,23 +635,27 @@ class _CatatanAdminBox extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: const Color(0xFFFFEBEE),
+        color: AppColors.danger.withOpacity(0.08),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFFFFCDD2)),
+        border: Border.all(color: AppColors.danger.withOpacity(0.28)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const Row(
             children: [
-              Icon(Icons.report_problem_rounded, color: Colors.redAccent, size: 18),
+              Icon(
+                FluentIcons.warning_24_filled,
+                color: AppColors.danger,
+                size: 18,
+              ),
               SizedBox(width: 6),
               Text(
                 'Catatan Penolakan Admin',
                 style: TextStyle(
                   fontSize: 12.5,
                   fontWeight: FontWeight.bold,
-                  color: Colors.redAccent,
+                  color: AppColors.danger,
                 ),
               ),
             ],
@@ -660,7 +663,7 @@ class _CatatanAdminBox extends StatelessWidget {
           const SizedBox(height: 4),
           Text(
             catatan.isNotEmpty ? catatan : 'Tidak ada catatan tambahan dari admin.',
-            style: const TextStyle(fontSize: 12, color: Colors.black87),
+            style: const TextStyle(fontSize: 12, color: AppColors.text),
           ),
         ],
       ),
@@ -684,7 +687,7 @@ class _InfoCell extends StatelessWidget {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
-        Icon(icon, color: AppColors.primary, size: 24),
+        Icon(icon, color: AppColors.accent, size: 22),
         const SizedBox(width: 8),
         Expanded(
           child: Column(
@@ -693,7 +696,7 @@ class _InfoCell extends StatelessWidget {
             children: [
               Text(
                 label,
-                style: const TextStyle(fontSize: 11, color: Colors.black45),
+                style: const TextStyle(fontSize: 11, color: AppColors.subtitle),
               ),
               const SizedBox(height: 2),
               Text(
@@ -745,11 +748,11 @@ class _StatusBanner extends StatelessWidget {
   IconData get _icon {
     switch (status) {
       case StatusSetoran.menunggu:
-        return Icons.hourglass_top_rounded;
+        return FluentIcons.hourglass_half_20_regular;
       case StatusSetoran.diterima:
-        return Icons.check_rounded;
+        return FluentIcons.checkmark_20_filled;
       case StatusSetoran.ditolak:
-        return Icons.close_rounded;
+        return FluentIcons.dismiss_20_filled;
     }
   }
 
@@ -788,7 +791,7 @@ class _StatusBanner extends StatelessWidget {
                 const SizedBox(height: 2),
                 Text(
                   _subtitle,
-                  style: const TextStyle(fontSize: 10.5, color: Colors.black54),
+                  style: const TextStyle(fontSize: 10.5, color: AppColors.subtitle),
                 ),
               ],
             ),
@@ -860,7 +863,7 @@ class _SaldoBox extends StatelessWidget {
       child: Row(
         children: [
           Icon(
-            Icons.account_balance_wallet_rounded,
+            FluentIcons.wallet_24_regular,
             color: status.color,
             size: 24,
           ),
@@ -880,13 +883,15 @@ class _SaldoBox extends StatelessWidget {
                 const SizedBox(height: 2),
                 Text(
                   formatRupiah(nilai),
-                  style: const TextStyle(fontSize: 11, color: Colors.black54),
+                  style: const TextStyle(fontSize: 11, color: AppColors.subtitle),
                 ),
               ],
             ),
           ),
           Icon(
-            pending ? Icons.schedule_rounded : Icons.north_east_rounded,
+            pending
+                ? FluentIcons.clock_20_regular
+                : FluentIcons.arrow_up_right_20_filled,
             color: status.color,
             size: 20,
           ),

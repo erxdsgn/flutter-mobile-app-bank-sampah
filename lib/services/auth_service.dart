@@ -7,6 +7,7 @@ import '../models/user_model.dart';
 import 'api_service.dart';
 
 class AuthService {
+  // 1. PERBAIKI TIPE DATA RETURN MAP
   Future<Map<String, dynamic>> login(String username, String password) async {
     try {
       final response = await ApiService.post(
@@ -21,7 +22,7 @@ class AuthService {
         final token = responseData['token'];
         final userJson = responseData['user'];
 
-        // AMBIL id_warga DARI userJson['profil'] (Sesuai struktur response Laravel)
+        // AMBIL id_warga DARI userJson['profil']
         final idWarga =
             userJson['profil']?['id_warga']?.toString() ??
             userJson['id_warga']?.toString() ??
@@ -38,9 +39,7 @@ class AuthService {
         }
         if (idWarga != null) {
           await prefs.setString('id_warga', idWarga);
-          debugPrint(
-            'ID Warga berhasil disimpan ke SharedPreferences: $idWarga',
-          );
+          debugPrint('ID Warga berhasil disimpan ke SharedPreferences: $idWarga');
         } else {
           debugPrint('PERINGATAN: id_warga bernilai NULL saat login!');
         }
@@ -55,6 +54,21 @@ class AuthService {
           await prefs.remove('avatar_url');
         }
 
+        // ✅ SIMPAN nama_warga & saldo awal (FIX)
+        final namaWarga = userModel.profil?.nama;
+        if (namaWarga != null && namaWarga.isNotEmpty) {
+          await prefs.setString('nama_warga', namaWarga);
+        } else {
+          await prefs.remove('nama_warga');
+        }
+
+        final saldo = userModel.profil?.saldo;
+        if (saldo != null) {
+          await prefs.setDouble('saldo', saldo);
+        } else {
+          await prefs.remove('saldo');
+        }
+
         return {'success': true, 'token': token, 'user': userModel};
       } else {
         return {'success': false, 'message': data['message'] ?? 'Login gagal'};
@@ -65,13 +79,12 @@ class AuthService {
     }
   }
 
-  Future<Map<String, dynamic>> register(
-    Map<String, dynamic> registerData,
-  ) async {
+  // 2. REGISTER
+  Future<Map<String, dynamic>> register(Map<String, dynamic> request) async {
     try {
       final response = await ApiService.post(
         'register-warga',
-        body: jsonEncode(registerData),
+        body: jsonEncode(request),
       );
 
       final data = jsonDecode(response.body);
@@ -81,7 +94,6 @@ class AuthService {
         final token = responseData['token'];
         final userJson = responseData['user'];
 
-        // Ambil id_warga dari profil saat register
         final idWarga =
             userJson['profil']?['id_warga']?.toString() ??
             userJson['id_warga']?.toString() ??
@@ -99,6 +111,21 @@ class AuthService {
           await prefs.remove('avatar_url');
         }
 
+        // ✅ SIMPAN nama_warga & saldo awal (FIX)
+        final namaWarga = userModel.profil?.nama;
+        if (namaWarga != null && namaWarga.isNotEmpty) {
+          await prefs.setString('nama_warga', namaWarga);
+        } else {
+          await prefs.remove('nama_warga');
+        }
+
+        final saldo = userModel.profil?.saldo;
+        if (saldo != null) {
+          await prefs.setDouble('saldo', saldo);
+        } else {
+          await prefs.remove('saldo');
+        }
+
         return {
           'success': true,
           'message': data['message'],
@@ -112,6 +139,7 @@ class AuthService {
         };
       }
     } catch (e) {
+      debugPrint('Error Register Exception: $e');
       return {'success': false, 'message': 'Koneksi error: $e'};
     }
   }

@@ -1,4 +1,4 @@
-name: bank_sampah
+name: Gemi
 description: "A new Flutter project."
 # The following line prevents the package from being accidentally published to
 # pub.dev using `flutter pub publish`. This is preferred for private packages.
@@ -31,7 +31,7 @@ dependencies:
   flutter:
     sdk: flutter
   http: ^1.6.0            # Untuk komunikasi API ke Laravel
-  shared_preferences: ^2.2.2 # Untuk menyimpan token login secara lokal
+  shared_preferences: ^2.5.6 # Untuk menyimpan token login secara lokal
 
   # The following adds the Cupertino Icons font to your application.
   # Use with the CupertinoIcons class for iOS style icons.
@@ -47,6 +47,12 @@ dependencies:
   firebase_core: ^5.1.0
   firebase_messaging: ^17.0.1
   webview_flutter: ^4.14.1
+  fluentui_system_icons: ^1.1.273
+  flutter_svg: ^2.5.0
+  flutter_widget_from_html_core: ^0.17.4
+  pinput: ^7.0.0
+  flutter_launcher_icons: ^0.14.4
+  timezone: ^0.9.4
 
 dev_dependencies:
   flutter_test:
@@ -58,7 +64,15 @@ dev_dependencies:
   # package. See that file for information about deactivating specific lint
   # rules and activating additional ones.
   flutter_lints: ^6.0.0
+  flutter_native_splash: ^2.4.8
 
+flutter_launcher_icons:
+  android: true
+  ios: true
+  image_path: "assets/images/logo-app-gemi.jpg"
+  adaptive_icon_background: "#F1F8E9"
+  adaptive_icon_foreground: "assets/images/icon-app.png"
+  remove_alpha_ios: true
 # For information on the generic Dart part of this file, see the
 # following page: https://dart.dev/tools/pub/pubspec
 
@@ -101,3 +115,13 @@ flutter:
   #
   # For details regarding fonts from package dependencies,
   # see https://flutter.dev/to/font-from-package
+
+flutter_native_splash:
+  color: "#F7FDF9" # Warna background (sesuai gradien teratas di kode Dart Anda)
+  image: assets/images/logo-app-gemi.jpg # Path ke file logo Anda
+  
+  android_12:
+    color: "#F7FDF9"
+    image: assets/images/logo-app-gemi.jpg
+    
+  web: false

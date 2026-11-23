@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
-import '../../models/leaderboard_model.dart';
+import 'package:fluentui_system_icons/fluentui_system_icons.dart';
+import '../core/app_colors.dart';
+import '../core/formatters.dart'; // Sesuaikan path jika file Formatters berada di folder lain
+import '../models/leaderboard_model.dart';
 
 class Podium extends StatelessWidget {
   final LeaderboardEntry first;
@@ -13,218 +16,176 @@ class Podium extends StatelessWidget {
     required this.third,
   });
 
+  String _resolveInitials(LeaderboardEntry entry) {
+    if (entry.initials.trim().isNotEmpty) {
+      return entry.initials.trim().toUpperCase();
+    }
+    final parts = entry.nama.trim().split(RegExp(r'\s+'));
+    if (parts.isEmpty || parts.first.isEmpty) return '?';
+    if (parts.length == 1) return parts.first[0].toUpperCase();
+    return '${parts[0][0]}${parts[1][0]}'.toUpperCase();
+  }
+
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 8.0, vertical: 8.0),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-        crossAxisAlignment: CrossAxisAlignment.end,
-        children: [
-          // Juara 2 (Kiri - Silver)
-          Expanded(
-            child: _PodiumColumn(
-              entry: second,
-              rank: 2,
-              podiumHeight: 65,
-              podiumColor: const LinearGradient(
-                colors: [Color(0xFFE0E0E0), Color(0xFFBDBDBD)],
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-              ),
-              avatarSize: 56,
-            ),
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: [
+        Expanded(
+          child: _buildPodiumItem(
+            entry: second,
+            rank: 2,
+            pedestalHeight: 76,
+            avatarSize: 54,
+            accentColor: AppColors.neutralLight, // Perak
           ),
-          const SizedBox(width: 8),
-
-          // Juara 1 (Tengah - Emas)
-          Expanded(
-            child: _PodiumColumn(
-              entry: first,
-              rank: 1,
-              podiumHeight: 90,
-              podiumColor: const LinearGradient(
-                colors: [Color(0xFFFFD54F), Color(0xFFFFB300)],
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-              ),
-              avatarSize: 66,
-              hasCrown: true,
-            ),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: _buildPodiumItem(
+            entry: first,
+            rank: 1,
+            pedestalHeight: 104,
+            avatarSize: 66,
+            accentColor: const Color(0xFFFBBF24), // Emas
+            isFirst: true,
           ),
-          const SizedBox(width: 8),
-
-          // Juara 3 (Kanan - Perunggu)
-          Expanded(
-            child: _PodiumColumn(
-              entry: third,
-              rank: 3,
-              podiumHeight: 50,
-              podiumColor: const LinearGradient(
-                colors: [Color(0xFFD7CCC8), Color(0xFFA1887F)],
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-              ),
-              avatarSize: 56,
-            ),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: _buildPodiumItem(
+            entry: third,
+            rank: 3,
+            pedestalHeight: 62,
+            avatarSize: 52,
+            accentColor: const Color(0xFFE5A972), // Perunggu
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
-}
 
-class _PodiumColumn extends StatelessWidget {
-  final LeaderboardEntry entry;
-  final int rank;
-  final double podiumHeight;
-  final Gradient podiumColor;
-  final double avatarSize;
-  final bool hasCrown;
+  Widget _buildPodiumItem({
+    required LeaderboardEntry entry,
+    required int rank,
+    required double pedestalHeight,
+    required double avatarSize,
+    required Color accentColor,
+    bool isFirst = false,
+  }) {
+    final String displayName = Formatters.formatNamaRingkas(
+      entry.nama,
+      maxCharLimit: isFirst ? 16 : 14,
+    );
+    final int displayPoints = entry.totalPoints;
 
-  const _PodiumColumn({
-    required this.entry,
-    required this.rank,
-    required this.podiumHeight,
-    required this.podiumColor,
-    required this.avatarSize,
-    this.hasCrown = false,
-  });
-
-  /// Helper untuk menyingkat nama panjang (Limit diperbesar menjadi 18 karakter)
-  String _formatNamaRingkas(String name, {int maxCharLimit = 18}) {
-    final trimmed = name.trim();
-    if (trimmed.isEmpty) return '-';
-    if (trimmed.length <= maxCharLimit) return trimmed;
-
-    final words = trimmed.split(RegExp(r'\s+'));
-    if (words.length <= 1) return trimmed;
-
-    final List<String> resultParts = [];
-    int currentLength = 0;
-    bool startAbbreviating = false;
-
-    for (var i = 0; i < words.length; i++) {
-      final word = words[i];
-      if (word.isEmpty) continue;
-
-      if (i == 0) {
-        resultParts.add(word);
-        currentLength += word.length;
-        continue;
-      }
-
-      final remainingWordsCount = words.length - 1 - i;
-      final estimatedLengthIfFull =
-          currentLength + 1 + word.length + (remainingWordsCount * 3);
-
-      if (!startAbbreviating && estimatedLengthIfFull <= maxCharLimit) {
-        resultParts.add(word);
-        currentLength += 1 + word.length;
-      } else {
-        startAbbreviating = true;
-        resultParts.add('${word[0].toUpperCase()}.');
-        currentLength += 3;
-      }
-    }
-
-    return resultParts.join(' ');
-  }
-
-  @override
-  Widget build(BuildContext context) {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        // Icon Piala Emas untuk Juara 1
-        if (hasCrown)
-          const Padding(
-            padding: EdgeInsets.only(bottom: 2),
-            child: Icon(
-              Icons.emoji_events,
-              size: 24,
-              color: Color(0xFFFFC107),
-            ),
-          )
-        else
-          const SizedBox(height: 26),
-
-        // Avatar Inisial Lingkaran
+        if (isFirst) ...[
+          Icon(
+            FluentIcons.trophy_24_filled,
+            color: accentColor,
+            size: 24,
+          ),
+          const SizedBox(height: 4),
+        ],
         Container(
           width: avatarSize,
           height: avatarSize,
           decoration: BoxDecoration(
             shape: BoxShape.circle,
-            color: const Color(0xFFE8F5E9),
+            color: AppColors.primarySoft,
             border: Border.all(
-              color: hasCrown ? const Color(0xFFFFB300) : Colors.grey.shade400,
-              width: 2,
+              color: accentColor,
+              width: isFirst ? 3 : 2.2,
             ),
+            boxShadow: [
+              BoxShadow(
+                color: AppColors.primaryDark.withOpacity(0.28),
+                blurRadius: 8,
+                offset: const Offset(0, 3),
+              ),
+            ],
           ),
           alignment: Alignment.center,
           child: Text(
-            entry.initials,
+            _resolveInitials(entry),
             style: TextStyle(
-              color: const Color(0xFF2E7D32),
+              color: AppColors.primary,
               fontWeight: FontWeight.bold,
-              fontSize: avatarSize * 0.35,
+              fontSize: isFirst ? 19 : 15,
             ),
           ),
         ),
-
-        const SizedBox(height: 4),
-
-        // Nama Warga Ringkas (Limit 18 Karakter)
+        const SizedBox(height: 8),
         Text(
-          _formatNamaRingkas(entry.nama, maxCharLimit: 16),
-          textAlign: TextAlign.center,
+          displayName,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: const TextStyle(
-            fontWeight: FontWeight.bold,
-            fontSize: 12,
-            color: Colors.black87,
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            color: Colors.white,
+            fontWeight: isFirst ? FontWeight.bold : FontWeight.w600,
+            fontSize: isFirst ? 13 : 12,
           ),
         ),
-
-        const SizedBox(height: 1),
-
-        // Total Poin
-        Text(
-          '${entry.totalPoints} P',
-          style: const TextStyle(
-            color: Color(0xFF2E7D32),
-            fontSize: 11,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-
-        const SizedBox(height: 6),
-
-        // Balok Podium di Bawah
+        const SizedBox(height: 4),
         Container(
-          height: podiumHeight,
-          width: double.infinity,
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
           decoration: BoxDecoration(
-            gradient: podiumColor,
-            borderRadius: const BorderRadius.vertical(
-              top: Radius.circular(10),
+            color: Colors.white.withOpacity(0.14),
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Text(
+            '$displayPoints P',
+            style: TextStyle(
+              color: isFirst ? AppColors.warningBg : AppColors.primarySoft,
+              fontWeight: FontWeight.bold,
+              fontSize: 11,
+            ),
+          ),
+        ),
+        const SizedBox(height: 10),
+        Container(
+          width: double.infinity,
+          height: pedestalHeight,
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [
+                Colors.white.withOpacity(isFirst ? 0.22 : 0.14),
+                Colors.white.withOpacity(0.05),
+              ],
+            ),
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(14)),
+            border: Border(
+              top: BorderSide(
+                color: accentColor.withOpacity(0.8),
+                width: 2,
+              ),
+              left: BorderSide(color: Colors.white.withOpacity(0.15)),
+              right: BorderSide(color: Colors.white.withOpacity(0.15)),
             ),
           ),
           alignment: Alignment.center,
-          child: Text(
-            '$rank',
-            style: const TextStyle(
-              color: Colors.white,
-              fontWeight: FontWeight.bold,
-              fontSize: 20,
-              shadows: [
-                Shadow(
-                  color: Colors.black26,
-                  blurRadius: 3,
-                  offset: Offset(0, 2),
-                ),
-              ],
+          child: Container(
+            width: isFirst ? 34 : 28,
+            height: isFirst ? 34 : 28,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: accentColor.withOpacity(0.22),
+              border: Border.all(color: accentColor, width: 1.5),
+            ),
+            alignment: Alignment.center,
+            child: Text(
+              '$rank',
+              style: TextStyle(
+                color: Colors.white,
+                fontWeight: FontWeight.bold,
+                fontSize: isFirst ? 16 : 13,
+              ),
             ),
           ),
         ),

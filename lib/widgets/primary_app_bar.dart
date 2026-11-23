@@ -1,3 +1,4 @@
+import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../core/app_colors.dart';
@@ -37,7 +38,11 @@ class PrimaryAppBar extends StatelessWidget implements PreferredSizeWidget {
       automaticallyImplyLeading: showLeading,
       leading: showLeading
           ? IconButton(
-              icon: const Icon(Icons.arrow_back, color: Colors.white, size: 26),
+              icon: const Icon(
+                FluentIcons.arrow_left_24_filled,
+                color: Colors.white,
+                size: 24,
+              ),
               onPressed: () => Navigator.of(context).maybePop(),
             )
           : null,

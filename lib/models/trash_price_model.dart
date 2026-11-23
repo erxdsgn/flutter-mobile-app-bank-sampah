@@ -16,18 +16,21 @@ class TrashPrice {
 
   factory TrashPrice.fromJson(Map<String, dynamic> json) {
     // 1. Fallback nama key untuk ID, Nama, dan Satuan
-    final id = json['id_kategori'] ?? json['id'] ?? 0;
+    final rawId = json['id_kategori'] ?? json['id'] ?? 0;
+    final id = _parseId(rawId);
     final nama = json['nama_kategori'] ?? json['nama'] ?? json['name'] ?? '';
     final unit = json['satuan'] ?? json['unit'] ?? 'kg';
 
     // 2. Parsing Harga (Mendukung tipe num, string, dan angka berformat)
-    final rawHarga = json['harga_satuan'] ?? json['harga'] ?? json['nominal'] ?? json['price'] ?? 0;
+    final rawHarga =
+        json['harga_satuan'] ?? json['harga'] ?? json['nominal'] ?? json['price'] ?? 0;
     double parsedHarga = 0.0;
 
     if (rawHarga is num) {
       parsedHarga = rawHarga.toDouble();
     } else if (rawHarga is String) {
-      String cleanStr = rawHarga.trim().replaceAll('Rp', '').replaceAll(' ', '');
+      String cleanStr =
+          rawHarga.trim().replaceAll('Rp', '').replaceAll(' ', '');
       if (cleanStr.contains('.') && cleanStr.contains(',')) {
         cleanStr = cleanStr.replaceAll('.', '').replaceAll(',', '.');
       } else if (cleanStr.contains('.')) {
@@ -42,7 +45,11 @@ class TrashPrice {
     }
 
     // 3. Parsing Format Tanggal
-    String rawDate = (json['tanggal_berlaku'] ?? json['updated_at'] ?? json['created_at'] ?? '').toString();
+    String rawDate = (json['tanggal_berlaku'] ??
+            json['updated_at'] ??
+            json['created_at'] ??
+            '')
+        .toString();
     String formattedDate = '-';
 
     if (rawDate.isNotEmpty && rawDate != '-') {
@@ -64,7 +71,7 @@ class TrashPrice {
     }
 
     return TrashPrice(
-      idKategori: id is int ? id : int.tryParse(id.toString()) ?? 0,
+      idKategori: id,
       namaKategori: nama.toString(),
       satuan: unit.toString(),
       hargaSatuan: parsedHarga,
@@ -72,12 +79,26 @@ class TrashPrice {
     );
   }
 
+  /// Parsing ID yang aman dari int / double ("1.0") / num / string
+  static int _parseId(dynamic value) {
+    if (value == null) return 0;
+    if (value is int) return value;
+    if (value is num) return value.toInt();
+    final s = value.toString().trim();
+    if (s.isEmpty) return 0;
+    final asInt = int.tryParse(s);
+    if (asInt != null) return asInt;
+    final asDouble = double.tryParse(s);
+    if (asDouble != null) return asDouble.toInt();
+    return 0;
+  }
+
   // Helper Format Rupiah
   String get formattedPrice {
     final integer = hargaSatuan.round().toString().replaceAllMapped(
-      RegExp(r'\B(?=(\d{3})+(?!\d))'),
-      (_) => '.',
-    );
+          RegExp(r'\B(?=(\d{3})+(?!\d))'),
+          (_) => '.',
+        );
     return 'Rp $integer';
   }
 }

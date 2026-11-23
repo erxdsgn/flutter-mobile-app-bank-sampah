@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import '../core/app_colors.dart';
 
 /// Satu baris riwayat transaksi: ikon bulat, judul, keterangan saldo, panah.
@@ -12,7 +13,7 @@ class TransactionTile extends StatelessWidget {
     super.key,
     required this.title,
     required this.subtitle,
-    this.icon = Icons.recycling,
+    this.icon = FluentIcons.recycle_20_filled,
     this.onTap,
   });
 
@@ -28,11 +29,11 @@ class TransactionTile extends StatelessWidget {
               width: 38,
               height: 38,
               decoration: BoxDecoration(
-                color: AppColors.neutralLight,
+                color: AppColors.surfaceTint,
                 shape: BoxShape.circle,
                 border: Border.all(color: AppColors.border),
               ),
-              child: Icon(icon, size: 22, color: AppColors.primary),
+              child: Icon(icon, size: 20, color: AppColors.primary),
             ),
             const SizedBox(width: 12),
             Expanded(
@@ -60,7 +61,11 @@ class TransactionTile extends StatelessWidget {
                 ],
               ),
             ),
-            const Icon(Icons.chevron_right, size: 26, color: AppColors.text),
+            const Icon(
+              FluentIcons.chevron_right_24_filled,
+              size: 20,
+              color: AppColors.hint,
+            ),
           ],
         ),
       ),

@@ -4,6 +4,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/app_colors.dart';
 import '../../models/product_model.dart';
+import '../../services/api_service.dart';
 import '../../services/product_service.dart';
 import '../../widgets/primary_app_bar.dart';
 import '../../widgets/product_card.dart';
@@ -21,8 +22,6 @@ class ProductPage extends StatefulWidget {
 }
 
 class _ProductPageState extends State<ProductPage> {
-  // Nomor WhatsApp admin (format internasional). Dipakai jika produk
-  // tidak punya nomor_wa sendiri di database.
   static const String _adminPhone = "6281234567890";
 
   final ProductService _productService = ProductService();
@@ -38,7 +37,6 @@ class _ProductPageState extends State<ProductPage> {
   Future<List<ProductModel>> _load() =>
       _productService.getKatalogProduk(widget.tokenWarga);
 
-  /// Tarik ke bawah untuk mengambil data terbaru (stok & deskripsi).
   Future<void> _refresh() async {
     final future = _load();
     setState(() => _futureProducts = future);
@@ -99,7 +97,6 @@ class _ProductPageState extends State<ProductPage> {
       ),
       body: Column(
         children: [
-          // ═══ 1. SEARCH BAR ═══
           Padding(
             padding: const EdgeInsets.all(16),
             child: SearchInput(
@@ -108,8 +105,6 @@ class _ProductPageState extends State<ProductPage> {
                   setState(() => _keyword = value.toLowerCase().trim()),
             ),
           ),
-
-          // ═══ 2. GRID PRODUK ═══
           Expanded(
             child: FutureBuilder<List<ProductModel>>(
               future: _futureProducts,
@@ -154,7 +149,7 @@ class _ProductPageState extends State<ProductPage> {
                       return ProductCard(
                         name: product.namaProduk,
                         price: product.hargaFormatted,
-                        imagePath: product.fotoUrl,
+                        imagePath: ApiService.fixImageUrl(product.fotoUrl),
                         onTap: () => _showDetail(product),
                         onTapWhatsApp: () => _launchWhatsApp(product),
                       );
@@ -169,10 +164,6 @@ class _ProductPageState extends State<ProductPage> {
     );
   }
 }
-
-// ======================================================
-// SKELETON LOADING GRID KATALOG PRODUK
-// ======================================================
 
 class _ProductGridSkeleton extends StatelessWidget {
   const _ProductGridSkeleton();
@@ -206,7 +197,6 @@ class _ProductGridSkeleton extends StatelessWidget {
           child: const Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Gambar Skeleton
               Expanded(
                 child: SkeletonBox(
                   width: double.infinity,
@@ -215,13 +205,10 @@ class _ProductGridSkeleton extends StatelessWidget {
                 ),
               ),
               SizedBox(height: 10),
-              // Nama Produk Skeleton
               SkeletonBox(width: 100, height: 12),
               SizedBox(height: 6),
-              // Subtitle / Stok Skeleton
               SkeletonBox(width: 60, height: 10),
               SizedBox(height: 12),
-              // Harga & Button WA Skeleton
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [

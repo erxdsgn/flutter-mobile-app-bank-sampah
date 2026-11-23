@@ -1,27 +1,28 @@
 import 'dart:convert';
 import 'package:http/http.dart' as http;
 import '../models/artikel_model.dart';
+import 'api_service.dart';
 
 class ArtikelService {
-  final String baseUrl = 'http://10.0.2.2:8000/api/artikel-edukasi';
-
   Future<List<ItemDataModel>> fetchArtikel({String? jenis}) async {
-    String url = baseUrl;
+    Uri uri = Uri.parse('${ApiService.baseUrl}/artikel-edukasi');
+
     if (jenis != null && jenis.isNotEmpty && jenis != 'All') {
       String queryJenis = jenis.toLowerCase();
-      // Memetakan filter 'Event' ke 'acara' dan 'edukasi'/'artikel' sesuai data database
       if (jenis == 'Event') {
-        queryJenis = 'acara';
+        queryJenis = 'event';
       }
-      url += '?jenis=$queryJenis';
+      uri = uri.replace(queryParameters: {'jenis': queryJenis});
     }
 
     try {
-      final response = await http.get(Uri.parse(url));
+      final response = await http
+          .get(uri, headers: ApiService.headers)
+          .timeout(ApiService.defaultTimeout);
 
       if (response.statusCode == 200) {
         final jsonResponse = json.decode(response.body);
-        List data = jsonResponse['data'];
+        final List data = jsonResponse['data'] ?? [];
         return data.map((item) => ItemDataModel.fromJson(item)).toList();
       } else {
         throw Exception('Server merespons dengan kode: ${response.statusCode}');

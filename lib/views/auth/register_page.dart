@@ -1,12 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../core/app_colors.dart';
+import '../../models/register_request.dart';
 import '../../models/user_model.dart';
 import '../../services/auth_service.dart';
-import '../../core/app_colors.dart';
 import '../../widgets/app_text_field.dart';
 import '../../widgets/primary_button.dart';
 import 'login_page.dart';
+import 'register_success_page.dart';
 
 class RegisterPage extends StatefulWidget {
   const RegisterPage({super.key});
@@ -28,6 +30,7 @@ class _RegisterPageState extends State<RegisterPage> {
   final _passwordController = TextEditingController();
   final _confirmPasswordController = TextEditingController();
 
+  AutovalidateMode _autovalidateMode = AutovalidateMode.disabled;
   bool _isLoading = false;
 
   @override
@@ -48,38 +51,38 @@ class _RegisterPageState extends State<RegisterPage> {
   // ==========================================
   Future<void> _submit() async {
     FocusScope.of(context).unfocus();
-    if (!_formKey.currentState!.validate()) return;
+
+    if (!_formKey.currentState!.validate()) {
+      setState(() => _autovalidateMode = AutovalidateMode.onUserInteraction);
+      return;
+    }
 
     setState(() => _isLoading = true);
 
-    // Sesuaikan key dengan field yang divalidasi di endpoint /register-warga.
-    final result = await _authService.register({
-      'nama': _namaController.text.trim(),
-      'nik': _nikController.text.trim(),
-      'no_hp': _noHpController.text.trim(),
-      'jumlah_anggota_keluarga': int.parse(_anggotaController.text.trim()),
-      'email': _emailController.text.trim().toLowerCase(),
-      'alamat': _alamatController.text.trim(),
-      'password': _passwordController.text,
-      // username tidak dikirim: dibuat otomatis oleh backend.
-    });
+    final request = RegisterRequest(
+      nama: _namaController.text.trim(),
+      nik: _nikController.text.trim(),
+      noHp: _noHpController.text.trim(),
+      jumlahAnggotaKeluarga:
+          int.tryParse(_anggotaController.text.trim()) ?? 1,
+      email: _emailController.text.trim().toLowerCase(),
+      alamat: _alamatController.text.trim(),
+      password: _passwordController.text,
+    );
+
+    final result = await _authService.register(request.toJson());
 
     if (!mounted) return;
     setState(() => _isLoading = false);
 
     if (result['success'] == true) {
-      final UserModel user = result['user'];
-      debugPrint('Register sukses: ${user.username}');
+      final user = result['user'];
+      if (user is UserModel) {
+        debugPrint('Register sukses: ${user.username}');
+      }
 
-      _showSnackBar(
-        'Registrasi berhasil, silakan login',
-        isError: false,
-      );
-
-      // Arahkan ke halaman login dan hapus halaman register dari stack,
-      // sehingga tombol back tidak kembali ke form register.
       Navigator.of(context).pushAndRemoveUntil(
-        MaterialPageRoute(builder: (_) => const LoginPage()),
+        MaterialPageRoute(builder: (_) => const RegisterSuccessPage()),
         (route) => false,
       );
     } else {
@@ -93,7 +96,7 @@ class _RegisterPageState extends State<RegisterPage> {
       ..showSnackBar(
         SnackBar(
           content: Text(message),
-          backgroundColor: isError ? Colors.redAccent : AppColors.primary,
+          backgroundColor: isError ? AppColors.danger : AppColors.primary,
           behavior: SnackBarBehavior.floating,
         ),
       );
@@ -105,13 +108,13 @@ class _RegisterPageState extends State<RegisterPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: AppColors.surfaceGrey,
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(24, 12, 24, 24),
           child: Form(
             key: _formKey,
-            autovalidateMode: AutovalidateMode.onUserInteraction,
+            autovalidateMode: _autovalidateMode,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -119,7 +122,11 @@ class _RegisterPageState extends State<RegisterPage> {
                 IconButton(
                   padding: EdgeInsets.zero,
                   alignment: Alignment.centerLeft,
-                  icon: const Icon(Icons.arrow_back, size: 26),
+                  icon: const Icon(
+                    Icons.arrow_back,
+                    size: 26,
+                    color: AppColors.text,
+                  ),
                   onPressed: () => Navigator.of(context).maybePop(),
                 ),
 
@@ -129,8 +136,6 @@ class _RegisterPageState extends State<RegisterPage> {
                     children: [
                       ClipOval(
                         child: Image.asset(
-                          // Letakkan gambar di assets/images/ dan daftarkan
-                          // di pubspec.yaml
                           'assets/images/register_avatar.png',
                           width: 88,
                           height: 88,
@@ -138,11 +143,11 @@ class _RegisterPageState extends State<RegisterPage> {
                           errorBuilder: (_, __, ___) => Container(
                             width: 88,
                             height: 88,
-                            color: const Color(0xFFD9D9D9),
+                            color: AppColors.surfaceTint,
                             child: const Icon(
                               Icons.person,
                               size: 44,
-                              color: Colors.white,
+                              color: AppColors.primary,
                             ),
                           ),
                         ),
@@ -153,6 +158,7 @@ class _RegisterPageState extends State<RegisterPage> {
                         style: TextStyle(
                           fontSize: 28,
                           fontWeight: FontWeight.bold,
+                          color: AppColors.text,
                         ),
                       ),
                       const SizedBox(height: 6),
@@ -169,15 +175,15 @@ class _RegisterPageState extends State<RegisterPage> {
                 ),
                 const SizedBox(height: 24),
 
-                // Nama Lengkap
+                // 1. Nama Lengkap
                 AppTextField(
                   label: 'Nama Lengkap',
                   hint: 'Masukkan nama anda...',
                   controller: _namaController,
                   keyboardType: TextInputType.name,
+                  textInputAction: TextInputAction.next,
                   maxLength: 70,
                   inputFormatters: [
-                    // Hanya huruf dan spasi (tanpa angka & simbol).
                     FilteringTextInputFormatter.allow(RegExp(r'[a-zA-Z ]')),
                   ],
                   validator: (v) {
@@ -192,40 +198,82 @@ class _RegisterPageState extends State<RegisterPage> {
                 ),
                 const SizedBox(height: 14),
 
-                // NIK
-                AppTextField(
-                  label: 'NIK',
-                  hint: 'Nomor Induk Keluarga...',
-                  controller: _nikController,
-                  keyboardType: TextInputType.number,
-                  maxLength: 16,
-                  inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                  validator: (v) {
-                    if (v == null || v.isEmpty) return 'NIK wajib diisi';
-                    if (v.length != 16) return 'NIK harus 16 digit';
-                    return null;
-                  },
+                // 2. NIK + WhatsApp Aktif
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: AppTextField(
+                        label: 'NIK',
+                        hint: 'Nomor Induk Kependudukan...',
+                        controller: _nikController,
+                        keyboardType: TextInputType.number,
+                        textInputAction: TextInputAction.next,
+                        maxLength: 16,
+                        inputFormatters: [
+                          FilteringTextInputFormatter.digitsOnly,
+                        ],
+                        validator: (v) {
+                          final nik = (v ?? '').trim();
+                          if (nik.isEmpty) return 'NIK wajib diisi';
+                          if (nik.length != 16) return 'NIK harus 16 digit';
+                          if (nik == '0000000000000000') {
+                            return 'NIK tidak valid';
+                          }
+                          return null;
+                        },
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: AppTextField(
+                        label: 'WhatsApp Aktif',
+                        hint: '0812345...',
+                        controller: _noHpController,
+                        keyboardType: TextInputType.phone,
+                        textInputAction: TextInputAction.next,
+                        maxLength: 14,
+                        inputFormatters: [
+                          FilteringTextInputFormatter.digitsOnly,
+                        ],
+                        validator: (v) {
+                          final wa = (v ?? '').trim();
+                          if (wa.isEmpty) return 'WhatsApp wajib diisi';
+                          if (wa.length < 10) return 'Minimal 10 digit';
+                          if (!wa.startsWith('08') && !wa.startsWith('62')) {
+                            return 'Awali 08 atau 62';
+                          }
+                          return null;
+                        },
+                      ),
+                    ),
+                  ],
                 ),
                 const SizedBox(height: 14),
 
-                // WhatsApp (lebar) + Anggota Keluarga (sempit, input angka)
+                // 3. Email + Anggota Keluarga
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Expanded(
                       flex: 5,
                       child: AppTextField(
-                        label: 'WhatsApp Aktif',
-                        hint: '0812345...',
-                        controller: _noHpController,
-                        keyboardType: TextInputType.number,
-                        maxLength: 14,
+                        label: 'Email',
+                        hint: 'contoh@gmail.com...',
+                        controller: _emailController,
+                        keyboardType: TextInputType.emailAddress,
+                        textInputAction: TextInputAction.next,
+                        maxLength: 50,
                         inputFormatters: [
-                          FilteringTextInputFormatter.digitsOnly,
+                          FilteringTextInputFormatter.deny(RegExp(r'\s')),
                         ],
                         validator: (v) {
-                          if (v == null || v.isEmpty) return 'Wajib diisi';
-                          if (v.length < 10) return 'Min. 10 digit';
+                          final email = (v ?? '').trim().toLowerCase();
+                          if (email.isEmpty) return 'Email wajib diisi';
+                          if (!RegExp(r'^[a-z0-9._+-]+@gmail\.com$')
+                              .hasMatch(email)) {
+                            return 'Email harus @gmail.com';
+                          }
                           return null;
                         },
                       ),
@@ -235,17 +283,21 @@ class _RegisterPageState extends State<RegisterPage> {
                       flex: 3,
                       child: AppTextField(
                         label: 'Anggota Keluarga',
-                        hint: '1-10',
+                        hint: '1 - 15',
                         controller: _anggotaController,
                         keyboardType: TextInputType.number,
+                        textInputAction: TextInputAction.next,
                         maxLength: 2,
                         inputFormatters: [
                           FilteringTextInputFormatter.digitsOnly,
                         ],
                         validator: (v) {
-                          if (v == null || v.isEmpty) return 'Wajib diisi';
-                          final n = int.tryParse(v);
-                          if (n == null || n < 1 || n > 10) return '1-10';
+                          final raw = (v ?? '').trim();
+                          if (raw.isEmpty) return 'Wajib diisi';
+                          final n = int.tryParse(raw);
+                          if (n == null || n < 1 || n > 15) {
+                            return 'Isi 1 - 15';
+                          }
                           return null;
                         },
                       ),
@@ -254,31 +306,10 @@ class _RegisterPageState extends State<RegisterPage> {
                 ),
                 const SizedBox(height: 14),
 
-                // Email
-                AppTextField(
-                  label: 'Email',
-                  hint: 'contoh@gmail.com...',
-                  controller: _emailController,
-                  keyboardType: TextInputType.emailAddress,
-                  maxLength: 50,
-                  inputFormatters: [
-                    FilteringTextInputFormatter.deny(RegExp(r'\s')),
-                  ],
-                  validator: (v) {
-                    final email = (v ?? '').trim().toLowerCase();
-                    if (email.isEmpty) return 'Email wajib diisi';
-                    if (!RegExp(r'^[a-z0-9.+]+@gmail\.com$').hasMatch(email)) {
-                      return 'Email harus menggunakan @gmail.com';
-                    }
-                    return null;
-                  },
-                ),
-                const SizedBox(height: 14),
-
-                // Alamat
+                // 4. Alamat
                 AppTextField(
                   label: 'Alamat',
-                  hint: 'jl. letjen suprapto...',
+                  hint: 'Jl. Letjen Suprapto...',
                   controller: _alamatController,
                   keyboardType: TextInputType.multiline,
                   maxLines: 3,
@@ -294,38 +325,57 @@ class _RegisterPageState extends State<RegisterPage> {
                 ),
                 const SizedBox(height: 14),
 
-                // Password
-                AppTextField(
-                  label: 'Password',
-                  hint: 'Password minimal 8...',
-                  controller: _passwordController,
-                  isPassword: true,
-                  maxLength: 32,
-                  validator: (v) {
-                    if (v == null || v.isEmpty) return 'Password wajib diisi';
-                    if (v.length < 8) return 'Password minimal 8 karakter';
-                    return null;
-                  },
-                ),
-                const SizedBox(height: 14),
-
-                // Konfirmasi Password
-                AppTextField(
-                  label: 'Konfirmasi Password',
-                  hint: 'Ulangi password anda...',
-                  controller: _confirmPasswordController,
-                  isPassword: true,
-                  maxLength: 32,
-                  textInputAction: TextInputAction.done,
-                  validator: (v) {
-                    if (v == null || v.isEmpty) {
-                      return 'Konfirmasi password wajib diisi';
-                    }
-                    if (v != _passwordController.text) {
-                      return 'Password tidak sama';
-                    }
-                    return null;
-                  },
+                // 5. Password + Konfirmasi Password
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: AppTextField(
+                        label: 'Password',
+                        hint: 'Minimal 8 karakter',
+                        controller: _passwordController,
+                        isPassword: true,
+                        textInputAction: TextInputAction.next,
+                        maxLength: 32,
+                        inputFormatters: [
+                          FilteringTextInputFormatter.deny(RegExp(r'\s')),
+                        ],
+                        validator: (v) {
+                          if (v == null || v.isEmpty) {
+                            return 'Password wajib diisi';
+                          }
+                          if (v.contains(' ')) {
+                            return 'Tidak boleh pakai spasi';
+                          }
+                          if (v.length < 8) return 'Minimal 8 karakter';
+                          return null;
+                        },
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: AppTextField(
+                        label: 'Konfirmasi Password',
+                        hint: 'Ulangi password...',
+                        controller: _confirmPasswordController,
+                        isPassword: true,
+                        maxLength: 32,
+                        textInputAction: TextInputAction.done,
+                        inputFormatters: [
+                          FilteringTextInputFormatter.deny(RegExp(r'\s')),
+                        ],
+                        validator: (v) {
+                          if (v == null || v.isEmpty) {
+                            return 'Konfirmasi wajib diisi';
+                          }
+                          if (v != _passwordController.text) {
+                            return 'Password tidak sama';
+                          }
+                          return null;
+                        },
+                      ),
+                    ),
+                  ],
                 ),
                 const SizedBox(height: 28),
 
@@ -333,7 +383,7 @@ class _RegisterPageState extends State<RegisterPage> {
                 PrimaryButton(
                   text: 'Daftar',
                   isLoading: _isLoading,
-                  onPressed: _submit,
+                  onPressed: _isLoading ? null : _submit,
                 ),
                 const SizedBox(height: 14),
 
@@ -350,7 +400,9 @@ class _RegisterPageState extends State<RegisterPage> {
                         ),
                       ),
                       GestureDetector(
-                        onTap: () => Navigator.of(context).maybePop(),
+                        onTap: () => Navigator.of(context).pushReplacement(
+                          MaterialPageRoute(builder: (_) => const LoginPage()),
+                        ),
                         child: const Text(
                           'Login',
                           style: TextStyle(

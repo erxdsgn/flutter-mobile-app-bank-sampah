@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import '../../core/app_colors.dart';
 import '../../models/leaderboard_model.dart';
 import '../../services/leaderboard_service.dart';
@@ -34,23 +35,26 @@ class _LeaderboardPageState extends State<LeaderboardPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: AppColors.surfaceGrey,
       appBar: const PrimaryAppBar(title: "Papan Peringkat"),
-      body: FutureBuilder<List<LeaderboardEntry>>(
-        future: _future,
-        builder: (context, snapshot) {
-          final entries = snapshot.data;
+      body: SafeArea(
+        top: false,
+        child: FutureBuilder<List<LeaderboardEntry>>(
+          future: _future,
+          builder: (context, snapshot) {
+            final entries = snapshot.data;
 
-          return Column(
-            children: [
-              Expanded(
-                child: _buildBody(snapshot, entries),
-              ),
-              if (entries != null && entries.isNotEmpty)
-                MyRankBar(entries: entries),
-            ],
-          );
-        },
+            return Column(
+              children: [
+                Expanded(
+                  child: _buildBody(snapshot, entries),
+                ),
+                if (entries != null && entries.isNotEmpty)
+                  MyRankBar(entries: entries),
+              ],
+            );
+          },
+        ),
       ),
     );
   }
@@ -61,15 +65,33 @@ class _LeaderboardPageState extends State<LeaderboardPage> {
   ) {
     if (snapshot.connectionState != ConnectionState.done) {
       return ListView(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-        children: const [
-          SkeletonBox(width: double.infinity, height: 260, borderRadius: 24),
-          SizedBox(height: 20),
-          SkeletonBox(width: double.infinity, height: 64, borderRadius: 12),
-          SizedBox(height: 10),
-          SkeletonBox(width: double.infinity, height: 64, borderRadius: 12),
-          SizedBox(height: 10),
-          SkeletonBox(width: double.infinity, height: 64, borderRadius: 12),
+        padding: EdgeInsets.zero,
+        children: [
+          Container(
+            height: 280,
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+            decoration: const BoxDecoration(
+              color: AppColors.primary,
+              borderRadius: BorderRadius.vertical(bottom: Radius.circular(32)),
+            ),
+            child: const SkeletonBox(
+              width: double.infinity,
+              height: 230,
+              borderRadius: 24,
+            ),
+          ),
+          const Padding(
+            padding: EdgeInsets.all(16),
+            child: Column(
+              children: [
+                SkeletonBox(width: double.infinity, height: 64, borderRadius: 14),
+                SizedBox(height: 10),
+                SkeletonBox(width: double.infinity, height: 64, borderRadius: 14),
+                SizedBox(height: 10),
+                SkeletonBox(width: double.infinity, height: 64, borderRadius: 14),
+              ],
+            ),
+          ),
         ],
       );
     }
@@ -79,13 +101,30 @@ class _LeaderboardPageState extends State<LeaderboardPage> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Text('Gagal memuat papan peringkat'),
+            const Icon(
+              FluentIcons.cloud_dismiss_24_regular,
+              size: 40,
+              color: AppColors.hint,
+            ),
+            const SizedBox(height: 10),
+            const Text(
+              'Gagal memuat papan peringkat',
+              style: TextStyle(color: AppColors.subtitle),
+            ),
             const SizedBox(height: 8),
-            TextButton(
+            TextButton.icon(
               onPressed: _refresh,
-              child: const Text(
+              icon: const Icon(
+                FluentIcons.arrow_sync_20_regular,
+                color: AppColors.primary,
+                size: 18,
+              ),
+              label: const Text(
                 'Coba lagi',
-                style: TextStyle(color: AppColors.green, fontWeight: FontWeight.bold),
+                style: TextStyle(
+                  color: AppColors.primary,
+                  fontWeight: FontWeight.bold,
+                ),
               ),
             ),
           ],
@@ -95,9 +134,20 @@ class _LeaderboardPageState extends State<LeaderboardPage> {
 
     if (entries.isEmpty) {
       return const Center(
-        child: Text(
-          'Belum ada data setoran di periode ini',
-          style: TextStyle(color: Colors.grey),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              FluentIcons.trophy_24_regular,
+              size: 40,
+              color: AppColors.hint,
+            ),
+            SizedBox(height: 10),
+            Text(
+              'Belum ada data setoran di periode ini',
+              style: TextStyle(color: AppColors.subtitle),
+            ),
+          ],
         ),
       );
     }
@@ -107,50 +157,93 @@ class _LeaderboardPageState extends State<LeaderboardPage> {
     final startRank = showPodium ? 4 : 1;
 
     return SingleChildScrollView(
-      padding: const EdgeInsets.symmetric(vertical: 16),
+      padding: const EdgeInsets.only(bottom: 24),
       child: Column(
         children: [
-          // Subteks Periode opsional di bawah App Bar
-          const Padding(
-            padding: EdgeInsets.only(bottom: 8.0),
-            child: Text(
-              'Setor terbanyak',
-              style: TextStyle(
-                color: Colors.grey,
-                fontSize: 12,
-                fontWeight: FontWeight.w500,
+          // Header + Podium 3 Besar menyatu dengan AppColors.primary
+          Container(
+            width: double.infinity,
+            clipBehavior: Clip.antiAlias,
+            decoration: const BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [
+                  AppColors.primary,
+                  AppColors.primaryDark,
+                ],
               ),
+              borderRadius: BorderRadius.vertical(
+                bottom: Radius.circular(32),
+              ),
+            ),
+            child: Column(
+              children: [
+                const SizedBox(height: 4),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+                  decoration: BoxDecoration(
+                    color: Colors.white.withOpacity(0.12),
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(
+                        FluentIcons.leaf_two_20_filled,
+                        size: 14,
+                        color: AppColors.primarySoft,
+                      ),
+                      const SizedBox(width: 6),
+                      Text(
+                        'Setor terbanyak',
+                        style: TextStyle(
+                          color: Colors.white.withOpacity(0.95),
+                          fontSize: 12,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 16),
+                if (showPodium)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    child: Podium(
+                      first: entries[0],
+                      second: entries[1],
+                      third: entries[2],
+                    ),
+                  )
+                else
+                  const SizedBox(height: 16),
+              ],
             ),
           ),
 
-          // Podium 3 Besar (Latar putih polos tanpa lengkungan hijau)
-          if (showPodium)
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: Podium(
-                first: entries[0],
-                second: entries[1],
-                third: entries[2],
-              ),
-            ),
-
           const SizedBox(height: 16),
-          const Divider(height: 1, thickness: 1, color: Color(0xFFEEEEEE)),
-          const SizedBox(height: 8),
 
-          // List Peringkat 4 ke bawah dengan ListView.separated
+          // List Peringkat 4 ke bawah
           if (rest.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
+            Container(
+              margin: const EdgeInsets.symmetric(horizontal: 16),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(color: AppColors.border),
+              ),
               child: ListView.separated(
                 shrinkWrap: true,
                 physics: const NeverScrollableScrollPhysics(),
-                padding: const EdgeInsets.only(bottom: 24),
+                padding: const EdgeInsets.symmetric(vertical: 4),
                 itemCount: rest.length,
                 separatorBuilder: (context, index) => const Divider(
                   height: 1,
                   thickness: 1,
-                  color: Color(0xFFF0F0F0),
+                  indent: 16,
+                  endIndent: 16,
+                  color: AppColors.divider,
                 ),
                 itemBuilder: (context, index) {
                   return LeaderboardTile(

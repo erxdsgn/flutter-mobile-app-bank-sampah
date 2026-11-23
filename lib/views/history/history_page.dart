@@ -3,6 +3,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 
 import '../../core/app_colors.dart';
 import '../../core/helpers/transaction_helpers.dart';
@@ -176,233 +177,258 @@ class HistoryPageState extends State<HistoryPage> {
                 color: Colors.white,
                 borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
               ),
-              padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Center(
-                    child: Container(
-                      width: 40,
-                      height: 4,
-                      decoration: BoxDecoration(
-                        color: Colors.black12,
-                        borderRadius: BorderRadius.circular(2),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  const Text(
-                    'Filter Riwayat',
-                    style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.bold,
-                      color: AppColors.text,
-                    ),
-                  ),
-                  const SizedBox(height: 14),
-
-                  Container(
-                    padding: const EdgeInsets.all(4),
-                    decoration: BoxDecoration(
-                      color: AppColors.neutralLight,
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Row(
-                      children: [
-                        _filterTabChip('Semua', FilterType.semua, tempType, () {
-                          setSheetState(() => tempType = FilterType.semua);
-                        }),
-                        _filterTabChip('Per Bulan', FilterType.bulan, tempType, () {
-                          setSheetState(() => tempType = FilterType.bulan);
-                        }),
-                        _filterTabChip('Per Tanggal', FilterType.tanggal, tempType, () {
-                          setSheetState(() => tempType = FilterType.tanggal);
-                        }),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 20),
-
-                  if (tempType == FilterType.bulan) ...[
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        IconButton(
-                          icon: const Icon(Icons.chevron_left_rounded),
-                          onPressed: () {
-                            setSheetState(() => tempYear--);
-                          },
-                        ),
-                        Text(
-                          '$tempYear',
-                          style: const TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.bold,
-                            color: AppColors.primaryDark,
+              child: SafeArea(
+                top: false,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Center(
+                        child: Container(
+                          width: 40,
+                          height: 4,
+                          decoration: BoxDecoration(
+                            color: AppColors.divider,
+                            borderRadius: BorderRadius.circular(2),
                           ),
                         ),
-                        IconButton(
-                          icon: const Icon(Icons.chevron_right_rounded),
-                          onPressed: () {
-                            setSheetState(() => tempYear++);
-                          },
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 10),
-                    GridView.builder(
-                      shrinkWrap: true,
-                      physics: const NeverScrollableScrollPhysics(),
-                      itemCount: 12,
-                      gridDelegate:
-                          const SliverGridDelegateWithFixedCrossAxisCount(
-                        crossAxisCount: 3,
-                        childAspectRatio: 2.3,
-                        crossAxisSpacing: 8,
-                        mainAxisSpacing: 8,
                       ),
-                      itemBuilder: (context, index) {
-                        final isSelected = (index + 1) == tempMonth;
-                        return InkWell(
-                          onTap: () {
-                            setSheetState(() => tempMonth = index + 1);
-                          },
-                          borderRadius: BorderRadius.circular(10),
-                          child: AnimatedContainer(
-                            duration: const Duration(milliseconds: 150),
-                            decoration: BoxDecoration(
-                              color: isSelected
-                                  ? AppColors.primary
-                                  : AppColors.surfaceTint,
+                      const SizedBox(height: 16),
+                      const Text(
+                        'Filter Riwayat',
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold,
+                          color: AppColors.text,
+                        ),
+                      ),
+                      const SizedBox(height: 14),
+
+                      Container(
+                        padding: const EdgeInsets.all(4),
+                        decoration: BoxDecoration(
+                          color: AppColors.neutralLight,
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Row(
+                          children: [
+                            _filterTabChip('Semua', FilterType.semua, tempType, () {
+                              setSheetState(() => tempType = FilterType.semua);
+                            }),
+                            _filterTabChip('Per Bulan', FilterType.bulan, tempType, () {
+                              setSheetState(() => tempType = FilterType.bulan);
+                            }),
+                            _filterTabChip('Per Tanggal', FilterType.tanggal, tempType, () {
+                              setSheetState(() => tempType = FilterType.tanggal);
+                            }),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 20),
+
+                      if (tempType == FilterType.bulan) ...[
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            IconButton(
+                              icon: const Icon(
+                                FluentIcons.chevron_left_24_regular,
+                                color: AppColors.text,
+                              ),
+                              onPressed: () {
+                                setSheetState(() => tempYear--);
+                              },
+                            ),
+                            Text(
+                              '$tempYear',
+                              style: const TextStyle(
+                                fontSize: 16,
+                                fontWeight: FontWeight.bold,
+                                color: AppColors.primaryDark,
+                              ),
+                            ),
+                            IconButton(
+                              icon: const Icon(
+                                FluentIcons.chevron_right_24_regular,
+                                color: AppColors.text,
+                              ),
+                              onPressed: () {
+                                setSheetState(() => tempYear++);
+                              },
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 10),
+                        GridView.builder(
+                          shrinkWrap: true,
+                          physics: const NeverScrollableScrollPhysics(),
+                          itemCount: 12,
+                          gridDelegate:
+                              const SliverGridDelegateWithFixedCrossAxisCount(
+                            crossAxisCount: 3,
+                            childAspectRatio: 2.3,
+                            crossAxisSpacing: 8,
+                            mainAxisSpacing: 8,
+                          ),
+                          itemBuilder: (context, index) {
+                            final isSelected = (index + 1) == tempMonth;
+                            return InkWell(
+                              onTap: () {
+                                setSheetState(() => tempMonth = index + 1);
+                              },
                               borderRadius: BorderRadius.circular(10),
-                              border: Border.all(
-                                color: isSelected
-                                    ? AppColors.primary
-                                    : AppColors.border,
+                              child: AnimatedContainer(
+                                duration: const Duration(milliseconds: 150),
+                                decoration: BoxDecoration(
+                                  color: isSelected
+                                      ? AppColors.primary
+                                      : AppColors.surfaceTint,
+                                  borderRadius: BorderRadius.circular(10),
+                                  border: Border.all(
+                                    color: isSelected
+                                        ? AppColors.primary
+                                        : AppColors.border,
+                                  ),
+                                ),
+                                alignment: Alignment.center,
+                                child: Text(
+                                  _namaBulan[index],
+                                  style: TextStyle(
+                                    fontSize: 12.5,
+                                    fontWeight: isSelected
+                                        ? FontWeight.bold
+                                        : FontWeight.w500,
+                                    color: isSelected
+                                        ? Colors.white
+                                        : AppColors.text,
+                                  ),
+                                ),
                               ),
-                            ),
-                            alignment: Alignment.center,
-                            child: Text(
-                              _namaBulan[index],
-                              style: TextStyle(
-                                fontSize: 12.5,
-                                fontWeight: isSelected
-                                    ? FontWeight.bold
-                                    : FontWeight.w500,
-                                color: isSelected
-                                    ? Colors.white
-                                    : AppColors.text,
-                              ),
-                            ),
+                            );
+                          },
+                        ),
+                      ] else if (tempType == FilterType.tanggal) ...[
+                        Container(
+                          padding: const EdgeInsets.all(14),
+                          decoration: BoxDecoration(
+                            color: AppColors.surfaceTint,
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(color: AppColors.border),
                           ),
-                        );
-                      },
-                    ),
-                  ] else if (tempType == FilterType.tanggal) ...[
-                    Container(
-                      padding: const EdgeInsets.all(14),
-                      decoration: BoxDecoration(
-                        color: AppColors.surfaceTint,
-                        borderRadius: BorderRadius.circular(14),
-                        border: Border.all(color: AppColors.border),
-                      ),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Row(
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
-                              const Icon(Icons.calendar_month_rounded,
-                                  color: AppColors.primary, size: 22),
-                              const SizedBox(width: 10),
-                              Text(
-                                '${tempDate.day} ${_namaBulan[tempDate.month - 1]} ${tempDate.year}',
-                                style: const TextStyle(
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.w600,
-                                  color: AppColors.text,
+                              Row(
+                                children: [
+                                  const Icon(
+                                    FluentIcons.calendar_ltr_24_regular,
+                                    color: AppColors.accent,
+                                    size: 22,
+                                  ),
+                                  const SizedBox(width: 10),
+                                  Text(
+                                    '${tempDate.day} ${_namaBulan[tempDate.month - 1]} ${tempDate.year}',
+                                    style: const TextStyle(
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.w600,
+                                      color: AppColors.text,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              TextButton(
+                                onPressed: () async {
+                                  final picked = await showDatePicker(
+                                    context: context,
+                                    initialDate: tempDate,
+                                    firstDate: DateTime(2020),
+                                    lastDate: DateTime(2030),
+                                  );
+                                  if (picked != null) {
+                                    setSheetState(() => tempDate = picked);
+                                  }
+                                },
+                                child: const Text(
+                                  'Ganti',
+                                  style: TextStyle(
+                                    color: AppColors.primary,
+                                    fontWeight: FontWeight.w600,
+                                  ),
                                 ),
                               ),
                             ],
                           ),
-                          TextButton(
-                            onPressed: () async {
-                              final picked = await showDatePicker(
-                                context: context,
-                                initialDate: tempDate,
-                                firstDate: DateTime(2020),
-                                lastDate: DateTime(2030),
-                              );
-                              if (picked != null) {
-                                setSheetState(() => tempDate = picked);
-                              }
-                            },
-                            child: const Text('Ganti'),
+                        ),
+                      ] else ...[
+                        const Padding(
+                          padding: EdgeInsets.symmetric(vertical: 20),
+                          child: Center(
+                            child: Text(
+                              'Menampilkan seluruh riwayat transaksi.',
+                              style: TextStyle(
+                                fontSize: 13,
+                                color: AppColors.subtitle,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+
+                      const SizedBox(height: 24),
+
+                      Row(
+                        children: [
+                          Expanded(
+                            child: OutlinedButton(
+                              onPressed: () {
+                                setState(() {
+                                  _filterType = FilterType.semua;
+                                });
+                                Navigator.pop(context);
+                              },
+                              style: OutlinedButton.styleFrom(
+                                foregroundColor: AppColors.text,
+                                side: const BorderSide(color: AppColors.border),
+                                padding: const EdgeInsets.symmetric(vertical: 12),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                              ),
+                              child: const Text('Reset'),
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            flex: 2,
+                            child: ElevatedButton(
+                              onPressed: () {
+                                setState(() {
+                                  _filterType = tempType;
+                                  _selectedYear = tempYear;
+                                  _selectedMonth = tempMonth;
+                                  _selectedDate = tempDate;
+                                });
+                                Navigator.pop(context);
+                              },
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: AppColors.primary,
+                                foregroundColor: Colors.white,
+                                padding: const EdgeInsets.symmetric(vertical: 12),
+                                elevation: 0,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                              ),
+                              child: const Text('Terapkan Filter'),
+                            ),
                           ),
                         ],
                       ),
-                    ),
-                  ] else ...[
-                    const Padding(
-                      padding: EdgeInsets.symmetric(vertical: 20),
-                      child: Center(
-                        child: Text(
-                          'Menampilkan seluruh riwayat transaksi.',
-                          style: TextStyle(fontSize: 13, color: Colors.black54),
-                        ),
-                      ),
-                    ),
-                  ],
-
-                  const SizedBox(height: 24),
-
-                  Row(
-                    children: [
-                      Expanded(
-                        child: OutlinedButton(
-                          onPressed: () {
-                            setState(() {
-                              _filterType = FilterType.semua;
-                            });
-                            Navigator.pop(context);
-                          },
-                          style: OutlinedButton.styleFrom(
-                            padding: const EdgeInsets.symmetric(vertical: 12),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                          ),
-                          child: const Text('Reset'),
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        flex: 2,
-                        child: ElevatedButton(
-                          onPressed: () {
-                            setState(() {
-                              _filterType = tempType;
-                              _selectedYear = tempYear;
-                              _selectedMonth = tempMonth;
-                              _selectedDate = tempDate;
-                            });
-                            Navigator.pop(context);
-                          },
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: AppColors.primary,
-                            foregroundColor: Colors.white,
-                            padding: const EdgeInsets.symmetric(vertical: 12),
-                            elevation: 0,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                          ),
-                          child: const Text('Terapkan Filter'),
-                        ),
-                      ),
                     ],
                   ),
-                ],
+                ),
               ),
             );
           },
@@ -429,7 +455,7 @@ class HistoryPageState extends State<HistoryPage> {
             boxShadow: isSelected
                 ? [
                     BoxShadow(
-                      color: Colors.black.withOpacity(0.06),
+                      color: AppColors.primaryDark.withOpacity(0.06),
                       blurRadius: 4,
                       offset: const Offset(0, 2),
                     )
@@ -442,7 +468,7 @@ class HistoryPageState extends State<HistoryPage> {
             style: TextStyle(
               fontSize: 12,
               fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-              color: isSelected ? AppColors.primary : Colors.black54,
+              color: isSelected ? AppColors.primary : AppColors.subtitle,
             ),
           ),
         ),
@@ -460,10 +486,10 @@ class HistoryPageState extends State<HistoryPage> {
       length: 3,
       initialIndex: widget.initialTab.index,
       child: Scaffold(
-        backgroundColor: Colors.grey[50],
+        backgroundColor: AppColors.surfaceGrey,
         appBar: PrimaryAppBar(
           title: 'Riwayat Transaksi',
-          automaticallyImplyLeading: false, // Menghilangkan tombol back otomatis
+          automaticallyImplyLeading: false,
           bottom: TabBar(
             indicatorColor: Colors.white,
             indicatorWeight: 3,
@@ -493,6 +519,8 @@ class HistoryPageState extends State<HistoryPage> {
   }
 
   Widget _buildFilterBar() {
+    final isFiltered = _filterType != FilterType.semua;
+
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
       color: Colors.white,
@@ -504,22 +532,18 @@ class HistoryPageState extends State<HistoryPage> {
             child: Container(
               padding: const EdgeInsets.all(9),
               decoration: BoxDecoration(
-                color: _filterType != FilterType.semua
-                    ? AppColors.primary.withOpacity(0.12)
+                color: isFiltered
+                    ? AppColors.surfaceTint
                     : AppColors.neutralLight,
                 borderRadius: BorderRadius.circular(10),
                 border: Border.all(
-                  color: _filterType != FilterType.semua
-                      ? AppColors.primary
-                      : AppColors.border,
+                  color: isFiltered ? AppColors.primary : AppColors.border,
                 ),
               ),
               child: Icon(
-                Icons.tune_rounded,
+                FluentIcons.options_20_regular,
                 size: 20,
-                color: _filterType != FilterType.semua
-                    ? AppColors.primary
-                    : Colors.black54,
+                color: isFiltered ? AppColors.primary : AppColors.subtitle,
               ),
             ),
           ),
@@ -548,8 +572,9 @@ class HistoryPageState extends State<HistoryPage> {
                       ),
                     ),
                     const Icon(
-                      Icons.keyboard_arrow_down_rounded,
-                      color: Colors.black45,
+                      FluentIcons.chevron_down_20_regular,
+                      color: AppColors.hint,
+                      size: 20,
                     ),
                   ],
                 ),
@@ -606,13 +631,33 @@ class HistoryPageState extends State<HistoryPage> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
+              const Icon(
+                FluentIcons.cloud_dismiss_24_regular,
+                size: 40,
+                color: AppColors.hint,
+              ),
+              const SizedBox(height: 10),
               Text(
                 _error!,
                 textAlign: TextAlign.center,
-                style: const TextStyle(fontSize: 13, color: Colors.black54),
+                style: const TextStyle(fontSize: 13, color: AppColors.subtitle),
               ),
               const SizedBox(height: 8),
-              TextButton(onPressed: reload, child: const Text('Coba lagi')),
+              TextButton.icon(
+                onPressed: reload,
+                icon: const Icon(
+                  FluentIcons.arrow_sync_20_regular,
+                  size: 18,
+                  color: AppColors.primary,
+                ),
+                label: const Text(
+                  'Coba lagi',
+                  style: TextStyle(
+                    color: AppColors.primary,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ),
             ],
           ),
         ),
@@ -663,7 +708,7 @@ class _HistoryListSkeleton extends StatelessWidget {
             borderRadius: BorderRadius.circular(16),
             boxShadow: [
               BoxShadow(
-                color: Colors.black.withOpacity(0.04),
+                color: AppColors.primaryDark.withOpacity(0.04),
                 blurRadius: 8,
                 offset: const Offset(0, 2),
               ),
@@ -761,6 +806,7 @@ class _StatusList extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return RefreshIndicator(
+      color: AppColors.primary,
       onRefresh: onRefresh,
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
@@ -778,7 +824,7 @@ class _StatusList extends StatelessWidget {
                   Text(
                     _emptyText,
                     textAlign: TextAlign.center,
-                    style: const TextStyle(fontSize: 13, color: Colors.black45),
+                    style: const TextStyle(fontSize: 13, color: AppColors.subtitle),
                   ),
                 ],
               ),
@@ -818,7 +864,7 @@ class _PendingNotice extends StatelessWidget {
       child: Row(
         children: [
           Icon(
-            Icons.info_outline_rounded,
+            FluentIcons.info_20_regular,
             color: StatusSetoran.menunggu.color,
             size: 20,
           ),
@@ -827,7 +873,7 @@ class _PendingNotice extends StatelessWidget {
             child: Text(
               '$count setoran menunggu konfirmasi admin. '
               'Saldo bertambah setelah setoran disetujui.',
-              style: const TextStyle(fontSize: 12, color: Colors.black54),
+              style: const TextStyle(fontSize: 12, color: AppColors.subtitle),
             ),
           ),
         ],

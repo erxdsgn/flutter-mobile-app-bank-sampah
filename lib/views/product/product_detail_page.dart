@@ -4,6 +4,7 @@ import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 
 import '../../core/app_colors.dart';
 import '../../models/product_model.dart';
+import '../../services/api_service.dart';
 import '../../widgets/skeleton_box.dart';
 
 class ProductDetailPage extends StatelessWidget {
@@ -16,7 +17,7 @@ class ProductDetailPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final imageUrl = product.fotoUrl;
+    final imageUrl = ApiService.fixImageUrl(product.fotoUrl);
     final stokMenipis = product.stok <= 5;
 
     return Container(
@@ -39,8 +40,11 @@ class ProductDetailPage extends StatelessWidget {
                       shape: BoxShape.circle,
                       border: Border.all(color: const Color(0xFFCCCCCC)),
                     ),
-                    child: const Icon(Icons.close,
-                        size: 18, color: AppColors.textDark),
+                    child: const Icon(
+                      Icons.close,
+                      size: 18,
+                      color: AppColors.textDark,
+                    ),
                   ),
                 ),
               ],
@@ -104,8 +108,10 @@ class ProductDetailPage extends StatelessWidget {
                           ),
                         ),
                       ),
-                      const FaIcon(FontAwesomeIcons.solidHeart,
-                          color: AppColors.muted),
+                      const FaIcon(
+                        FontAwesomeIcons.solidHeart,
+                        color: AppColors.muted,
+                      ),
                     ],
                   ),
                   const SizedBox(height: 12),
@@ -126,11 +132,17 @@ class ProductDetailPage extends StatelessWidget {
                                 end: Alignment.bottomRight,
                               ),
                               borderRadius: BorderRadius.circular(8),
-                              border: Border.all(color: Colors.white, width: 1.5),
+                              border: Border.all(
+                                color: Colors.white,
+                                width: 1.5,
+                              ),
                             ),
                             child: const Center(
-                              child: Icon(Icons.sell_outlined,
-                                  color: Colors.white, size: 16),
+                              child: Icon(
+                                Icons.sell_outlined,
+                                color: Colors.white,
+                                size: 16,
+                              ),
                             ),
                           ),
                           const SizedBox(width: 10),
@@ -146,7 +158,9 @@ class ProductDetailPage extends StatelessWidget {
                       ),
                       Container(
                         padding: const EdgeInsets.symmetric(
-                            horizontal: 8, vertical: 4),
+                          horizontal: 8,
+                          vertical: 4,
+                        ),
                         decoration: BoxDecoration(
                           color: stokMenipis
                               ? const Color(0xFFFFF3E0)
@@ -155,11 +169,13 @@ class ProductDetailPage extends StatelessWidget {
                         ),
                         child: Row(
                           children: [
-                            Icon(Icons.inventory_2_outlined,
-                                size: 14,
-                                color: stokMenipis
-                                    ? Colors.orange.shade800
-                                    : AppColors.muted),
+                            Icon(
+                              Icons.inventory_2_outlined,
+                              size: 14,
+                              color: stokMenipis
+                                  ? Colors.orange.shade800
+                                  : AppColors.muted,
+                            ),
                             const SizedBox(width: 4),
                             Text(
                               'Stok : ${product.stok}',
@@ -186,14 +202,19 @@ class ProductDetailPage extends StatelessWidget {
                     ),
                     child: const Row(
                       children: [
-                        Icon(Icons.info_outline,
-                            color: AppColors.green, size: 18),
+                        Icon(
+                          Icons.info_outline,
+                          color: AppColors.green,
+                          size: 18,
+                        ),
                         SizedBox(width: 8),
                         Expanded(
                           child: Text(
                             "Hubungi admin untuk menukar / menanyakan ketersediaan barang.",
                             style: TextStyle(
-                                fontSize: 11, color: AppColors.textDark),
+                              fontSize: 11,
+                              color: AppColors.textDark,
+                            ),
                           ),
                         ),
                       ],
@@ -228,32 +249,38 @@ class ProductDetailPage extends StatelessWidget {
           ),
 
           // --- Tombol Pesan (WhatsApp) ---
-          Container(
-            padding: const EdgeInsets.all(24),
-            decoration: const BoxDecoration(
-              color: Colors.white,
-              border: Border(top: BorderSide(color: Color(0xFFF1F1F1))),
-            ),
-            child: SizedBox(
-              width: double.infinity,
-              height: 50,
-              child: ElevatedButton.icon(
-                onPressed: onPesan,
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.green,
-                  elevation: 0,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
+          SafeArea(
+            top: false,
+            child: Container(
+              padding: const EdgeInsets.all(24),
+              decoration: const BoxDecoration(
+                color: Colors.white,
+                border: Border(top: BorderSide(color: Color(0xFFF1F1F1))),
+              ),
+              child: SizedBox(
+                width: double.infinity,
+                height: 50,
+                child: ElevatedButton.icon(
+                  onPressed: onPesan,
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppColors.green,
+                    elevation: 0,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
                   ),
-                ),
-                icon: const FaIcon(FontAwesomeIcons.whatsapp,
-                    color: Colors.white, size: 20),
-                label: const Text(
-                  "Pesan",
-                  style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold,
+                  icon: const FaIcon(
+                    FontAwesomeIcons.whatsapp,
                     color: Colors.white,
+                    size: 20,
+                  ),
+                  label: const Text(
+                    "Pesan",
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.white,
+                    ),
                   ),
                 ),
               ),

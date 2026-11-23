@@ -1,10 +1,18 @@
+import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/material.dart';
-import 'package:webview_flutter/webview_flutter.dart';
+
+import '../../core/app_colors.dart';
 import '../../models/artikel_model.dart';
+import '../../services/api_service.dart';
 import '../../services/artikel_service.dart';
 import '../../widgets/primary_app_bar.dart';
 import '../../widgets/search_input.dart';
-import '../../widgets/skeleton_box.dart'; // Import skeleton widget yang sudah dibuat
+import '../../widgets/skeleton_box.dart';
+import 'detail_artikel_page.dart';
+import 'webview_artikel_page.dart';
+
+export 'detail_artikel_page.dart';
+export 'webview_artikel_page.dart';
 
 class ArtikelEventPage extends StatefulWidget {
   const ArtikelEventPage({super.key});
@@ -18,7 +26,7 @@ class _ArtikelEventPageState extends State<ArtikelEventPage> {
   final TextEditingController _searchController = TextEditingController();
   late Future<List<ItemDataModel>> _futureArtikel;
   final ArtikelService _artikelService = ArtikelService();
-  
+
   String _searchQuery = '';
 
   @override
@@ -26,9 +34,12 @@ class _ArtikelEventPageState extends State<ArtikelEventPage> {
     super.initState();
     _loadData();
     _searchController.addListener(() {
-      setState(() {
-        _searchQuery = _searchController.text.toLowerCase();
-      });
+      final nextQuery = _searchController.text.trim().toLowerCase();
+      if (_searchQuery != nextQuery) {
+        setState(() {
+          _searchQuery = nextQuery;
+        });
+      }
     });
   }
 
@@ -46,35 +57,65 @@ class _ArtikelEventPageState extends State<ArtikelEventPage> {
     super.dispose();
   }
 
+  String _stripHtml(String htmlText) {
+    return htmlText
+        .replaceAll(RegExp(r'<[^>]*>'), ' ')
+        .replaceAll('&nbsp;', ' ')
+        .replaceAll(RegExp(r'\s+'), ' ')
+        .trim();
+  }
+
+  String _estimateReadTime(String htmlText) {
+    final clean = _stripHtml(htmlText);
+    if (clean.isEmpty) return '1 mnt baca';
+    final words = clean.split(' ').where((w) => w.isNotEmpty).length;
+    final minutes = (words / 180).ceil().clamp(1, 30);
+    return '$minutes mnt baca';
+  }
+
+  Color _chipColor(String filter) {
+    if (filter == 'Event') return const Color(0xFF9C6024);
+    if (filter == 'Artikel') return const Color(0xFF236B7C);
+    return AppColors.primary;
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF7F9F8),
+      backgroundColor: AppColors.surfaceGrey,
       appBar: PrimaryAppBar(
-        title: "Artikel & Event",
+        title: 'Artikel & Event',
         actions: [
           IconButton(
-            icon: const Icon(Icons.refresh, color: Colors.white),
+            icon: const Icon(
+              FluentIcons.arrow_sync_24_regular,
+              color: Colors.white,
+            ),
             onPressed: _loadData,
           ),
         ],
       ),
-      body: RefreshIndicator(
-        onRefresh: () async => _loadData(),
-        child: SingleChildScrollView(
-          physics: const AlwaysScrollableScrollPhysics(
-            parent: BouncingScrollPhysics(),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              _buildSearchBarSection(),
-              _buildFilterChips(),
-              const SizedBox(height: 8),
-              _buildTodayEventBanner(),
-              const SizedBox(height: 16),
-              _buildFutureListContent(),
-            ],
+      body: SafeArea(
+        top: false,
+        child: RefreshIndicator(
+          color: AppColors.primary,
+          onRefresh: () async => _loadData(),
+          child: SingleChildScrollView(
+            physics: const AlwaysScrollableScrollPhysics(
+              parent: BouncingScrollPhysics(),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _buildSearchBarSection(),
+                _buildFilterChips(),
+                const SizedBox(height: 10),
+                _buildTodayEventBanner(),
+                const SizedBox(height: 16),
+                _buildFutureListContent(),
+                const SizedBox(height: 28),
+              ],
+            ),
           ),
         ),
       ),
@@ -83,13 +124,13 @@ class _ArtikelEventPageState extends State<ArtikelEventPage> {
 
   Widget _buildSearchBarSection() {
     return Padding(
-      padding: const EdgeInsets.all(16.0),
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
       child: SearchInput(
         controller: _searchController,
-        hintText: 'Cari Artikel, Edukasi, atau Event...',
+        hintText: 'Cari artikel, edukasi, atau event...',
         onChanged: (value) {
           setState(() {
-            _searchQuery = value.toLowerCase();
+            _searchQuery = value.trim().toLowerCase();
           });
         },
       ),
@@ -97,22 +138,27 @@ class _ArtikelEventPageState extends State<ArtikelEventPage> {
   }
 
   Widget _buildFilterChips() {
-    List<String> filters = ['All', 'Event', 'Edukasi', 'Artikel'];
+    const List<String> filters = ['All', 'Event', 'Edukasi', 'Artikel'];
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16.0),
       child: SingleChildScrollView(
         scrollDirection: Axis.horizontal,
+        physics: const BouncingScrollPhysics(),
         child: Row(
           children: filters.map((filter) {
-            bool isSelected = selectedFilter == filter;
+            final bool isSelected = selectedFilter == filter;
+            final String label = filter == 'All' ? 'Semua' : filter;
+            final Color activeColor = _chipColor(filter);
+
             return Padding(
-              padding: const EdgeInsets.only(right: 12),
+              padding: const EdgeInsets.only(right: 10),
               child: Material(
                 color: Colors.transparent,
                 child: InkWell(
                   borderRadius: BorderRadius.circular(20),
                   onTap: () {
+                    if (selectedFilter == filter) return;
                     setState(() {
                       selectedFilter = filter;
                     });
@@ -121,25 +167,23 @@ class _ArtikelEventPageState extends State<ArtikelEventPage> {
                   child: AnimatedContainer(
                     duration: const Duration(milliseconds: 200),
                     padding: const EdgeInsets.symmetric(
-                      horizontal: 20,
-                      vertical: 8,
+                      horizontal: 18,
+                      vertical: 8.5,
                     ),
                     decoration: BoxDecoration(
-                      color: isSelected ? const Color(0xFF34C759) : Colors.white,
+                      color: isSelected ? activeColor : Colors.white,
                       borderRadius: BorderRadius.circular(20),
                       border: Border.all(
-                        color: isSelected
-                            ? const Color(0xFF34C759)
-                            : Colors.grey.shade300,
+                        color: isSelected ? activeColor : AppColors.border,
                       ),
                     ),
                     child: Text(
-                      filter,
+                      label,
                       style: TextStyle(
-                        color: isSelected ? Colors.white : Colors.black54,
-                        fontWeight: isSelected
-                            ? FontWeight.bold
-                            : FontWeight.normal,
+                        fontSize: 13,
+                        color: isSelected ? Colors.white : AppColors.subtitle,
+                        fontWeight:
+                            isSelected ? FontWeight.w700 : FontWeight.w500,
                       ),
                     ),
                   ),
@@ -154,62 +198,71 @@ class _ArtikelEventPageState extends State<ArtikelEventPage> {
 
   Widget _buildTodayEventBanner() {
     return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0),
+      margin: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 6.0),
       padding: const EdgeInsets.all(16.0),
       decoration: BoxDecoration(
         gradient: const LinearGradient(
-          colors: [Color(0xFF34C759), Color(0xFF28A745)],
+          colors: [AppColors.primaryDark, AppColors.primary],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(18),
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFF34C759).withOpacity(0.3),
-            blurRadius: 10,
+            color: AppColors.primaryDark.withOpacity(0.18),
+            blurRadius: 12,
             offset: const Offset(0, 4),
           ),
         ],
       ),
       child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          const Expanded(
+          Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  "Informasi Bank Sampah",
-                  style: TextStyle(color: Colors.white70, fontSize: 12),
-                ),
-                SizedBox(height: 4),
-                Text(
-                  "Sahabat Ibu - Perumahan Gading",
+                  'Informasi Bank Sampah',
                   style: TextStyle(
-                    color: Colors.white,
-                    fontWeight: FontWeight.bold,
-                    fontSize: 15,
+                    color: Colors.white.withOpacity(0.85),
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
-                SizedBox(height: 2),
+                const SizedBox(height: 4),
+                const Text(
+                  'Sahabat Ibu - Perumahan Gading',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w800,
+                    fontSize: 15.5,
+                    letterSpacing: -0.2,
+                  ),
+                ),
+                const SizedBox(height: 4),
                 Text(
-                  "Kelola sampah rumah tangga jadi lebih mudah & produktif.",
-                  style: TextStyle(color: Colors.white70, fontSize: 11),
+                  'Kelola sampah rumah tangga jadi lebih mudah & produktif.',
+                  style: TextStyle(
+                    color: Colors.white.withOpacity(0.9),
+                    fontSize: 12,
+                    height: 1.35,
+                  ),
                 ),
               ],
             ),
           ),
+          const SizedBox(width: 12),
           Container(
-            height: 45,
-            width: 45,
+            height: 46,
+            width: 46,
             decoration: BoxDecoration(
-              color: Colors.white.withOpacity(0.2),
-              borderRadius: BorderRadius.circular(12),
+              color: Colors.white.withOpacity(0.18),
+              borderRadius: BorderRadius.circular(14),
             ),
             child: const Icon(
-              Icons.eco,
+              FluentIcons.leaf_two_24_filled,
               color: Colors.white,
-              size: 26,
+              size: 24,
             ),
           ),
         ],
@@ -222,80 +275,120 @@ class _ArtikelEventPageState extends State<ArtikelEventPage> {
       future: _futureArtikel,
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
-          // IMPLEMENTASI SKELETON LOADING PADA HALAMAN ARTIKEL
           return Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16.0),
             child: Column(
-              children: List.generate(3, (index) => Container(
-                margin: const EdgeInsets.only(bottom: 16),
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(16),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withOpacity(0.04),
-                      blurRadius: 10,
-                      offset: const Offset(0, 4),
+              children: List.generate(
+                3,
+                (index) => Container(
+                  margin: const EdgeInsets.only(bottom: 16),
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(18),
+                    border: Border.all(
+                      color: AppColors.border.withOpacity(0.7),
                     ),
-                  ],
+                  ),
+                  child: const Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      SkeletonBox(
+                        width: double.infinity,
+                        height: 156,
+                        borderRadius: 12,
+                      ),
+                      SizedBox(height: 14),
+                      Row(
+                        children: [
+                          SkeletonBox(width: 80, height: 22, borderRadius: 6),
+                          SizedBox(width: 8),
+                          SkeletonBox(width: 110, height: 14),
+                        ],
+                      ),
+                      SizedBox(height: 10),
+                      SkeletonBox(width: double.infinity, height: 18),
+                      SizedBox(height: 6),
+                      SkeletonBox(width: 220, height: 14),
+                    ],
+                  ),
                 ),
-                child: const Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    SkeletonBox(width: double.infinity, height: 150, borderRadius: 12),
-                    SizedBox(height: 12),
-                    Row(
-                      children: [
-                        SkeletonBox(width: 80, height: 22, borderRadius: 6),
-                        SizedBox(width: 8),
-                        SkeletonBox(width: 100, height: 14),
-                      ],
-                    ),
-                    SizedBox(height: 10),
-                    SkeletonBox(width: double.infinity, height: 18),
-                    SizedBox(height: 6),
-                    SkeletonBox(width: 200, height: 14),
-                  ],
-                ),
-              )),
+              ),
             ),
           );
         } else if (snapshot.hasError) {
           return Padding(
             padding: const EdgeInsets.all(32.0),
             child: Center(
-              child: Text(
-                "Gagal memuat data. Pastikan server Laravel aktif.\n(${snapshot.error})",
-                textAlign: TextAlign.center,
-                style: const TextStyle(color: Colors.grey, fontSize: 13),
+              child: Column(
+                children: [
+                  const Icon(
+                    FluentIcons.wifi_off_24_regular,
+                    size: 36,
+                    color: AppColors.hint,
+                  ),
+                  const SizedBox(height: 10),
+                  Text(
+                    'Gagal memuat data. Pastikan koneksi internet aktif.\n(${snapshot.error})',
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      color: AppColors.subtitle,
+                      fontSize: 13,
+                      height: 1.4,
+                    ),
+                  ),
+                ],
               ),
             ),
           );
         } else if (!snapshot.hasData || snapshot.data!.isEmpty) {
-          return const Padding(
-            padding: EdgeInsets.all(40.0),
+          return Padding(
+            padding: const EdgeInsets.all(40.0),
             child: Center(
               child: Text(
-                "Belum ada konten atau event yang dipublikasikan.",
-                style: TextStyle(color: Colors.grey, fontSize: 14),
+                selectedFilter == 'All'
+                    ? 'Belum ada konten atau event yang dipublikasikan.'
+                    : 'Belum ada konten pada kategori $selectedFilter.',
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  color: AppColors.subtitle,
+                  fontSize: 14,
+                ),
               ),
             ),
           );
         }
 
-        List<ItemDataModel> dataList = snapshot.data!.where((item) {
+        final List<ItemDataModel> dataList = snapshot.data!.where((item) {
+          bool matchesCategory = true;
+          if (selectedFilter == 'Event') {
+            matchesCategory = item.isEvent;
+          } else if (selectedFilter != 'All') {
+            matchesCategory =
+                item.category.toLowerCase() == selectedFilter.toLowerCase();
+          }
+
+          if (!matchesCategory) return false;
+
           if (_searchQuery.isEmpty) return true;
-          return item.title.toLowerCase().contains(_searchQuery);
+          final cleanDesc = _stripHtml(item.description).toLowerCase();
+          return item.title.toLowerCase().contains(_searchQuery) ||
+              (!item.isExternalLink && cleanDesc.contains(_searchQuery));
         }).toList();
 
         if (dataList.isEmpty) {
-          return const Padding(
-            padding: EdgeInsets.all(40.0),
+          return Padding(
+            padding: const EdgeInsets.all(40.0),
             child: Center(
               child: Text(
-                "Pencarian tidak ditemukan.",
-                style: TextStyle(color: Colors.grey, fontSize: 14),
+                _searchQuery.isNotEmpty
+                    ? 'Pencarian "${_searchController.text}" tidak ditemukan.'
+                    : 'Belum ada konten pada kategori $selectedFilter.',
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  color: AppColors.subtitle,
+                  fontSize: 14,
+                ),
               ),
             ),
           );
@@ -312,65 +405,91 @@ class _ArtikelEventPageState extends State<ArtikelEventPage> {
   }
 
   Widget _buildItemCard(ItemDataModel data) {
-    String cleanDescription = data.description
-        .replaceAll(RegExp(r'<[^>]*>'), '')
-        .replaceAll('&nbsp;', ' ');
+    final palette = ArtikelCategoryPalette.of(data);
+    final bool isExternal = data.isExternalLink;
+    final String cleanDescription = isExternal
+        ? 'Artikel dari sumber web — ketuk untuk membaca halaman asli secara lengkap.'
+        : _stripHtml(data.description);
+    final String readTime =
+        isExternal ? 'Sumber Web' : _estimateReadTime(data.description);
+    final bool hasImage =
+        data.tipeTampilan == 'gambar' &&
+        data.imageUrl != null &&
+        data.imageUrl!.isNotEmpty;
+    final bool isBanner = data.tipeTampilan == 'banner';
+    final bool isTextOnly = !hasImage && !isBanner;
 
     return Container(
       margin: const EdgeInsets.only(bottom: 16.0),
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
+        color: isTextOnly ? palette.softCardBg : Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(
+          color: isTextOnly
+              ? palette.softBorder
+              : AppColors.border.withOpacity(0.75),
+        ),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.04),
-            blurRadius: 10,
+            color: AppColors.text.withOpacity(0.04),
+            blurRadius: 12,
             offset: const Offset(0, 4),
           ),
         ],
       ),
       child: Material(
         color: Colors.transparent,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(18),
         child: InkWell(
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(18),
           onTap: () {
             Navigator.push(
               context,
-              MaterialPageRoute(builder: (context) => DetailPage(data: data)),
+              MaterialPageRoute(
+                builder: (context) => isExternal
+                    ? WebViewArtikelPage(
+                        title: data.title,
+                        url: data.linkUrl!,
+                      )
+                    : DetailPage(data: data),
+              ),
             );
           },
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              ClipRRect(
-                borderRadius: const BorderRadius.vertical(
-                  top: Radius.circular(16),
+              if (hasImage)
+                ClipRRect(
+                  borderRadius: const BorderRadius.vertical(
+                    top: Radius.circular(17),
+                  ),
+                  child: AspectRatio(
+                    aspectRatio: 16 / 9,
+                    child: Container(
+                      width: double.infinity,
+                      color: palette.badgeBg,
+                      child: Image.network(
+                        ApiService.fixImageUrl(data.imageUrl!),
+                        fit: BoxFit.cover,
+                        errorBuilder: (context, error, stackTrace) {
+                          return Container(
+                            color: palette.badgeBg,
+                            alignment: Alignment.center,
+                            child: Icon(
+                              FluentIcons.image_24_regular,
+                              color: palette.dark,
+                              size: 32,
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                  ),
                 ),
-                child: SizedBox(
-                  height: 150,
-                  width: double.infinity,
-                  child: data.imageUrl != null && data.imageUrl!.isNotEmpty
-                      ? Image.network(
-                          data.imageUrl!,
-                          fit: BoxFit.cover,
-                          errorBuilder: (context, error, stackTrace) {
-                            return Container(
-                              color: Colors.grey.shade100,
-                              child: const Icon(Icons.broken_image, color: Colors.grey),
-                            );
-                          },
-                        )
-                      : Container(
-                          color: Colors.grey.shade100,
-                          child: Icon(
-                            data.isEvent ? Icons.celebration : Icons.article,
-                            size: 45,
-                            color: Colors.grey.shade400,
-                          ),
-                        ),
-                ),
-              ),
+
+              if (isBanner)
+                ArtikelBannerHeader(data: data, isDetailPage: false),
+
               Padding(
                 padding: const EdgeInsets.all(16.0),
                 child: Column(
@@ -378,74 +497,62 @@ class _ArtikelEventPageState extends State<ArtikelEventPage> {
                   children: [
                     Row(
                       children: [
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 4,
-                          ),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFF34C759).withOpacity(0.1),
-                            borderRadius: BorderRadius.circular(6),
-                          ),
+                        _buildCategoryBadge(data, palette),
+                        const SizedBox(width: 8),
+                        Expanded(
                           child: Text(
-                            data.category,
+                            data.extraInfo != null &&
+                                    data.extraInfo!.isNotEmpty
+                                ? '${data.extraInfo!} • $readTime'
+                                : readTime,
                             style: const TextStyle(
-                              color: Color(0xFF34C759),
-                              fontSize: 10,
-                              fontWeight: FontWeight.bold,
+                              color: AppColors.hint,
+                              fontSize: 11,
+                              fontWeight: FontWeight.w500,
                             ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                           ),
                         ),
-                        if (data.extraInfo != null) ...[
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Text(
-                              data.extraInfo!,
-                              style: const TextStyle(
-                                color: Colors.grey,
-                                fontSize: 10,
-                              ),
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                        ],
                       ],
                     ),
                     const SizedBox(height: 10),
                     Text(
                       data.title,
                       style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
-                        color: Colors.black87,
+                        fontSize: 16.5,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.text,
+                        height: 1.32,
+                        letterSpacing: -0.2,
                       ),
                     ),
                     const SizedBox(height: 6),
                     Text(
                       cleanDescription,
                       style: const TextStyle(
-                        fontSize: 13,
-                        color: Colors.black54,
-                        height: 1.4,
+                        fontSize: 13.5,
+                        color: AppColors.subtitle,
+                        height: 1.5,
                       ),
-                      maxLines: 2,
+                      maxLines: isTextOnly ? 3 : 2,
                       overflow: TextOverflow.ellipsis,
                     ),
-                    const SizedBox(height: 12),
-                    const Row(
+                    const SizedBox(height: 14),
+                    Row(
                       children: [
                         Text(
-                          "Baca selengkapnya",
+                          'Baca selengkapnya',
                           style: TextStyle(
-                            color: Color(0xFF34C759),
+                            color: palette.dark,
                             fontSize: 13,
-                            fontWeight: FontWeight.bold,
+                            fontWeight: FontWeight.w700,
                           ),
                         ),
-                        SizedBox(width: 4),
+                        const SizedBox(width: 4),
                         Icon(
-                          Icons.arrow_forward,
-                          color: Color(0xFF34C759),
+                          FluentIcons.arrow_right_16_regular,
+                          color: palette.dark,
                           size: 16,
                         ),
                       ],
@@ -459,193 +566,23 @@ class _ArtikelEventPageState extends State<ArtikelEventPage> {
       ),
     );
   }
-}
 
-// =========================================================
-// HALAMAN DETAIL
-// =========================================================
-class DetailPage extends StatefulWidget {
-  final ItemDataModel data;
-
-  const DetailPage({super.key, required this.data});
-
-  @override
-  State<DetailPage> createState() => _DetailPageState();
-}
-
-class _DetailPageState extends State<DetailPage> {
-  late final WebViewController _controller;
-  bool _isLoading = true;
-  double _webViewHeight = 100.0;
-
-  @override
-  void initState() {
-    super.initState();
-
-    String htmlContent = '''
-      <!DOCTYPE html>
-      <html>
-      <head>
-        <meta name="viewport" content="width=device-width, initial-scale=1.0">
-        <style>
-          body {
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-            font-size: 15px;
-            color: #2c3e50;
-            line-height: 1.6;
-            padding: 0;
-            margin: 0;
-            background-color: #ffffff;
-            word-wrap: break-word;
-          }
-          p { margin-bottom: 12px; }
-          img { max-width: 100%; height: auto; border-radius: 8px; margin: 8px 0; display: block; }
-          ul, ol { padding-left: 20px; margin-bottom: 12px; }
-          h2, h3 { color: #1a202c; margin-top: 16px; margin-bottom: 8px; }
-        </style>
-      </head>
-      <body>
-        ${widget.data.description}
-      </body>
-      </html>
-    ''';
-
-    _controller = WebViewController()
-      ..setJavaScriptMode(JavaScriptMode.unrestricted)
-      ..setBackgroundColor(Colors.white)
-      ..setNavigationDelegate(
-        NavigationDelegate(
-          onPageFinished: (String url) async {
-            String heightStr = (await _controller.runJavaScriptReturningResult(
-              "document.documentElement.scrollHeight;",
-            )).toString();
-            double? parsedHeight = double.tryParse(heightStr);
-            if (parsedHeight != null) {
-              setState(() {
-                _webViewHeight = parsedHeight + 30;
-                _isLoading = false;
-              });
-            } else {
-              setState(() {
-                _isLoading = false;
-              });
-            }
-          },
-        ),
-      )
-      ..loadHtmlString(htmlContent);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: Colors.white,
-      appBar: PrimaryAppBar(
-        title: widget.data.isEvent ? "Detail Event" : "Baca Artikel",
+  Widget _buildCategoryBadge(
+    ItemDataModel data,
+    ArtikelCategoryPalette palette,
+  ) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+      decoration: BoxDecoration(
+        color: palette.badgeBg,
+        borderRadius: BorderRadius.circular(8),
       ),
-      body: SingleChildScrollView(
-        physics: const BouncingScrollPhysics(),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            SizedBox(
-              height: 230,
-              width: double.infinity,
-              child: widget.data.imageUrl != null && widget.data.imageUrl!.isNotEmpty
-                  ? Image.network(
-                      widget.data.imageUrl!,
-                      fit: BoxFit.cover,
-                      errorBuilder: (context, error, stackTrace) {
-                        return Container(
-                          color: Colors.grey.shade200,
-                          child: const Icon(Icons.broken_image, size: 60, color: Colors.grey),
-                        );
-                      },
-                    )
-                  : Container(
-                      color: Colors.grey.shade200,
-                      child: Icon(
-                        widget.data.isEvent ? Icons.celebration : Icons.article,
-                        size: 70,
-                        color: Colors.grey.shade400,
-                      ),
-                    ),
-            ),
-            Padding(
-              padding: const EdgeInsets.all(20.0),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 6,
-                    ),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF34C759).withOpacity(0.1),
-                      borderRadius: BorderRadius.circular(6),
-                    ),
-                    child: Text(
-                      widget.data.category,
-                      style: const TextStyle(
-                        color: Color(0xFF34C759),
-                        fontWeight: FontWeight.bold,
-                        fontSize: 12,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  Text(
-                    widget.data.title,
-                    style: const TextStyle(
-                      fontSize: 22,
-                      fontWeight: FontWeight.bold,
-                      height: 1.3,
-                      color: Colors.black87,
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  if (widget.data.extraInfo != null)
-                    Container(
-                      padding: const EdgeInsets.all(12),
-                      width: double.infinity,
-                      decoration: BoxDecoration(
-                        color: Colors.blueGrey.shade50,
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Text(
-                        widget.data.extraInfo!,
-                        style: const TextStyle(
-                          color: Colors.black87,
-                          fontWeight: FontWeight.w500,
-                          fontSize: 13,
-                        ),
-                      ),
-                    ),
-                  const SizedBox(height: 20),
-                  const Text(
-                    "Isi Konten",
-                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-                  ),
-                  const SizedBox(height: 8),
-                  SizedBox(
-                    height: _isLoading ? 200 : _webViewHeight,
-                    child: Stack(
-                      children: [
-                        WebViewWidget(controller: _controller),
-                        if (_isLoading)
-                          const Center(
-                            child: CircularProgressIndicator(
-                              color: Color(0xFF34C759),
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
+      child: Text(
+        data.category,
+        style: TextStyle(
+          color: palette.dark,
+          fontSize: 10.5,
+          fontWeight: FontWeight.w800,
         ),
       ),
     );

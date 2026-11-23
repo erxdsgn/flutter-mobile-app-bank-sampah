@@ -1,16 +1,17 @@
+import 'dart:convert';
+
+import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:firebase_messaging/firebase_messaging.dart'; // <-- TAMBAHKAN IMPORT INI
-import 'dart:convert';
-import 'package:http/http.dart' as http;
 
 import '../../core/app_colors.dart';
 import '../../models/user_model.dart';
+import '../../services/api_service.dart';
 import '../../services/auth_service.dart';
-import '../../services/api_service.dart'; // <-- Pastikan path ApiService benar
 import '../../widgets/app_text_field.dart';
 import '../../widgets/primary_button.dart';
 import '../main/main_navigation.dart';
+import 'forgot_password_page.dart';
 import 'register_page.dart';
 
 class LoginPage extends StatefulWidget {
@@ -27,8 +28,28 @@ class _LoginPageState extends State<LoginPage> {
   final _identifierController = TextEditingController();
   final _passwordController = TextEditingController();
 
+  AutovalidateMode _autovalidateMode = AutovalidateMode.disabled;
   bool _rememberMe = false;
   bool _isLoading = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadRememberedEmail();
+  }
+
+  Future<void> _loadRememberedEmail() async {
+    final prefs = await SharedPreferences.getInstance();
+    final remember = prefs.getBool('remember_me') ?? false;
+    final savedEmail = prefs.getString('saved_email') ?? '';
+    if (!mounted) return;
+    if (remember && savedEmail.isNotEmpty) {
+      setState(() {
+        _rememberMe = true;
+        _identifierController.text = savedEmail;
+      });
+    }
+  }
 
   @override
   void dispose() {
@@ -38,26 +59,20 @@ class _LoginPageState extends State<LoginPage> {
   }
 
   // ==========================================
-  // FUNGSI BARU: AMBIL FCM TOKEN & KIRIM KE LARAVEL
+  // AMBIL FCM TOKEN & KIRIM KE LARAVEL
   // ==========================================
   Future<void> _updateFcmToken() async {
     try {
-      // 1. Minta izin notifikasi (Android 13+)
-      NotificationSettings settings = await FirebaseMessaging.instance.requestPermission(
-        alert: true,
-        badge: true,
-        sound: true,
-      );
+      NotificationSettings settings = await FirebaseMessaging.instance
+          .requestPermission(alert: true, badge: true, sound: true);
 
       if (settings.authorizationStatus == AuthorizationStatus.authorized) {
-        // 2. Ambil token FCM
         String? token = await FirebaseMessaging.instance.getToken();
-        
+
         if (token != null) {
           debugPrint('=== FCM TOKEN BERHASIL DIDAPAT ===');
           debugPrint(token);
 
-          // 3. Kirim token ke Laravel
           final response = await ApiService.post(
             'update-fcm-token',
             body: jsonEncode({'fcm_token': token}),
@@ -82,13 +97,17 @@ class _LoginPageState extends State<LoginPage> {
   // ==========================================
   Future<void> _submit() async {
     FocusScope.of(context).unfocus();
-    if (!_formKey.currentState!.validate()) return;
+
+    if (!_formKey.currentState!.validate()) {
+      setState(() => _autovalidateMode = AutovalidateMode.onUserInteraction);
+      return;
+    }
 
     setState(() => _isLoading = true);
 
-    // Backend menerima username ATAU email pada key 'username'.
+    final identifier = _identifierController.text.trim();
     final result = await _authService.login(
-      _identifierController.text.trim(),
+      identifier,
       _passwordController.text,
     );
 
@@ -99,25 +118,26 @@ class _LoginPageState extends State<LoginPage> {
       final String token = result['token'];
       final UserModel user = result['user'];
 
-      // Simpan token dan nama warga ke penyimpanan lokal (SharedPreferences)
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString('auth_token', token);
       await prefs.setString(
         'nama_warga',
         (user.profil?.nama ?? user.username).toUpperCase(),
       );
-      
-      // Simpan data rekening dan saldo dari profil API.
+
+      // Simpan preferensi "Ingat saya"
+      await prefs.setBool('remember_me', _rememberMe);
+      if (_rememberMe) {
+        await prefs.setString('saved_email', identifier);
+      } else {
+        await prefs.remove('saved_email');
+      }
+
+      // Simpan data rekening dan saldo dari profil API
       final profil = user.profil;
       await prefs.setDouble('saldo_warga', profil?.saldo ?? 0.0);
-      await prefs.setString(
-        'nama_bank_ewallet',
-        profil?.namaBankEwallet ?? '',
-      );
-      await prefs.setString(
-        'nomor_rekening',
-        profil?.nomorRekening ?? '',
-      );
+      await prefs.setString('nama_bank_ewallet', profil?.namaBankEwallet ?? '');
+      await prefs.setString('nomor_rekening', profil?.nomorRekening ?? '');
       await prefs.setString(
         'nama_pemilik_rekening',
         profil?.namaPemilikRekening ?? '',
@@ -127,16 +147,11 @@ class _LoginPageState extends State<LoginPage> {
         profil?.statusRekening ?? 'unverified',
       );
 
-      debugPrint(
-        'Login sukses: ${user.username}, ingat saya: $_rememberMe, token: $token',
-      );
-
-      // 👈 PANGGIL FUNGSI UPDATE FCM TOKEN DI SINI
       await _updateFcmToken();
 
+      if (!mounted) return;
       _showSnackBar('Login berhasil', isError: false);
 
-      // Pindah ke kerangka utama (Beranda + navbar)
       Navigator.of(context).pushAndRemoveUntil(
         MaterialPageRoute(
           builder: (_) => MainNavigation(
@@ -157,7 +172,7 @@ class _LoginPageState extends State<LoginPage> {
       ..showSnackBar(
         SnackBar(
           content: Text(message),
-          backgroundColor: isError ? Colors.redAccent : AppColors.primary,
+          backgroundColor: isError ? AppColors.danger : AppColors.primary,
           behavior: SnackBarBehavior.floating,
         ),
       );
@@ -190,7 +205,10 @@ class _LoginPageState extends State<LoginPage> {
                 : null,
           ),
           const SizedBox(width: 10),
-          const Text('Ingat saya', style: TextStyle(fontSize: 14)),
+          const Text(
+            'Ingat saya',
+            style: TextStyle(fontSize: 14, color: AppColors.text),
+          ),
         ],
       ),
     );
@@ -199,7 +217,7 @@ class _LoginPageState extends State<LoginPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: AppColors.surfaceGrey,
       body: SafeArea(
         child: LayoutBuilder(
           builder: (context, constraints) {
@@ -213,7 +231,7 @@ class _LoginPageState extends State<LoginPage> {
                 child: IntrinsicHeight(
                   child: Form(
                     key: _formKey,
-                    autovalidateMode: AutovalidateMode.onUserInteraction,
+                    autovalidateMode: _autovalidateMode,
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -221,7 +239,11 @@ class _LoginPageState extends State<LoginPage> {
                           IconButton(
                             padding: EdgeInsets.zero,
                             alignment: Alignment.centerLeft,
-                            icon: const Icon(Icons.arrow_back, size: 26),
+                            icon: const Icon(
+                              Icons.arrow_back,
+                              size: 26,
+                              color: AppColors.text,
+                            ),
                             onPressed: () => Navigator.of(context).maybePop(),
                           )
                         else
@@ -240,11 +262,11 @@ class _LoginPageState extends State<LoginPage> {
                                   errorBuilder: (_, __, ___) => Container(
                                     width: 88,
                                     height: 88,
-                                    color: const Color(0xFFD9D9D9),
+                                    color: AppColors.surfaceTint,
                                     child: const Icon(
                                       Icons.person,
                                       size: 44,
-                                      color: Colors.white,
+                                      color: AppColors.primary,
                                     ),
                                   ),
                                 ),
@@ -255,6 +277,7 @@ class _LoginPageState extends State<LoginPage> {
                                 style: TextStyle(
                                   fontSize: 28,
                                   fontWeight: FontWeight.bold,
+                                  color: AppColors.text,
                                 ),
                               ),
                               const SizedBox(height: 6),
@@ -304,16 +327,16 @@ class _LoginPageState extends State<LoginPage> {
                             _buildCheckbox(),
                             const Spacer(),
                             GestureDetector(
-                              onTap: () {
-                                _showSnackBar(
-                                  'Fitur lupa password belum tersedia',
-                                  isError: true,
-                                );
-                              },
+                              onTap: () => Navigator.of(context).push(
+                                MaterialPageRoute(
+                                  builder: (_) => const ForgotPasswordPage(),
+                                ),
+                              ),
                               child: const Text(
                                 'Lupa Password?',
                                 style: TextStyle(
                                   fontSize: 14,
+                                  fontWeight: FontWeight.w600,
                                   color: AppColors.primary,
                                 ),
                               ),

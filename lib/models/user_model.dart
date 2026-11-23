@@ -3,7 +3,7 @@ class UserModel {
   final String username;
   final String email;
   final String role;
-  final String? avatarUrl; // <-- TAMBAHKAN INI
+  final String? avatarUrl;
   final WargaModel? profil;
 
   UserModel({
@@ -11,7 +11,7 @@ class UserModel {
     required this.username,
     required this.email,
     required this.role,
-    this.avatarUrl, // <-- TAMBAHKAN INI
+    this.avatarUrl,
     this.profil,
   });
 
@@ -21,7 +21,7 @@ class UserModel {
       username: json['username'] ?? '',
       email: json['email'] ?? '',
       role: json['role'] ?? 'warga',
-      avatarUrl: json['avatar_url'] as String?, // <-- TAMBAHKAN INI
+      avatarUrl: json['avatar_url'] as String?,
       profil: json['profil'] != null
           ? WargaModel.fromJson(json['profil'])
           : null,
@@ -61,11 +61,34 @@ class WargaModel {
       nama: json['nama']?.toString() ?? '',
       noHp: json['no_hp']?.toString(),
       alamat: json['alamat']?.toString(),
-      saldo: double.tryParse(json['saldo']?.toString() ?? '') ?? 0.0,
+      // Robust: dukung beberapa nama field & format angka
+      saldo: _parseSaldo(
+        json['saldo'] ?? json['balance'] ?? json['wallet_saldo'] ?? 0,
+      ),
       namaBankEwallet: json['nama_bank_ewallet']?.toString() ?? '',
       nomorRekening: json['nomor_rekening']?.toString() ?? '',
       namaPemilikRekening: json['nama_pemilik_rekening']?.toString() ?? '',
       statusRekening: json['status_rekening']?.toString() ?? 'unverified',
     );
+  }
+
+  /// Parsing saldo yang aman dari num / string berformat Rp
+  static double _parseSaldo(dynamic value) {
+    if (value == null) return 0.0;
+    if (value is num) return value.toDouble();
+    if (value is String) {
+      String s = value.trim().replaceAll('Rp', '').replaceAll(' ', '');
+      if (s.isEmpty) return 0.0;
+      if (s.contains('.') && s.contains(',')) {
+        s = s.replaceAll('.', '').replaceAll(',', '.');
+      } else if (s.contains('.')) {
+        final parts = s.split('.');
+        if (parts.last.length == 3) s = s.replaceAll('.', '');
+      } else if (s.contains(',')) {
+        s = s.replaceAll(',', '.');
+      }
+      return double.tryParse(s) ?? 0.0;
+    }
+    return 0.0;
   }
 }
