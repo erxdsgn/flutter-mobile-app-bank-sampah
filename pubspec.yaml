@@ -53,6 +53,7 @@ dependencies:
   pinput: ^7.0.0
   flutter_launcher_icons: ^0.14.4
   timezone: ^0.9.4
+  flutter_local_notifications: ^18.0.1
 
 dev_dependencies:
   flutter_test:

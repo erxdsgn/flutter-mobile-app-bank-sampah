@@ -1,4 +1,3 @@
-// lib/views/history/history_page.dart
 import 'dart:async';
 import 'dart:io';
 
@@ -20,11 +19,13 @@ enum FilterType { semua, bulan, tanggal }
 class HistoryPage extends StatefulWidget {
   final String token;
   final StatusSetoran initialTab;
+  final VoidCallback? onBackToHome;
 
   const HistoryPage({
     super.key,
     required this.token,
     this.initialTab = StatusSetoran.menunggu,
+    this.onBackToHome,
   });
 
   @override
@@ -38,7 +39,6 @@ class HistoryPageState extends State<HistoryPage> {
   bool _loading = true;
   String? _error;
 
-  // State Filter Modern
   FilterType _filterType = FilterType.semua;
   int _selectedYear = DateTime.now().year;
   int _selectedMonth = DateTime.now().month;
@@ -56,13 +56,21 @@ class HistoryPageState extends State<HistoryPage> {
     'September',
     'Oktober',
     'November',
-    'Desember'
+    'Desember',
   ];
 
   @override
   void initState() {
     super.initState();
     reload();
+  }
+
+  void _handleBackToHome() {
+    if (widget.onBackToHome != null) {
+      widget.onBackToHome!();
+    } else if (Navigator.of(context).canPop()) {
+      Navigator.of(context).pop();
+    }
   }
 
   Future<void> reload() async {
@@ -156,9 +164,6 @@ class HistoryPageState extends State<HistoryPage> {
     return 'Semua Transaksi';
   }
 
-  // ==========================================
-  // MODAL BOTTOM SHEET FILTER MODERN
-  // ==========================================
   void _showModernFilterSheet() {
     FilterType tempType = _filterType;
     int tempYear = _selectedYear;
@@ -205,7 +210,6 @@ class HistoryPageState extends State<HistoryPage> {
                         ),
                       ),
                       const SizedBox(height: 14),
-
                       Container(
                         padding: const EdgeInsets.all(4),
                         decoration: BoxDecoration(
@@ -227,7 +231,6 @@ class HistoryPageState extends State<HistoryPage> {
                         ),
                       ),
                       const SizedBox(height: 20),
-
                       if (tempType == FilterType.bulan) ...[
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -375,9 +378,7 @@ class HistoryPageState extends State<HistoryPage> {
                           ),
                         ),
                       ],
-
                       const SizedBox(height: 24),
-
                       Row(
                         children: [
                           Expanded(
@@ -455,10 +456,10 @@ class HistoryPageState extends State<HistoryPage> {
             boxShadow: isSelected
                 ? [
                     BoxShadow(
-                      color: AppColors.primaryDark.withOpacity(0.06),
+                      color: AppColors.primaryDark.withValues(alpha: 0.06),
                       blurRadius: 4,
                       offset: const Offset(0, 2),
-                    )
+                    ),
                   ]
                 : null,
           ),
@@ -481,38 +482,47 @@ class HistoryPageState extends State<HistoryPage> {
     final pending = _byStatus(StatusSetoran.menunggu);
     final accepted = _byStatus(StatusSetoran.diterima);
     final rejected = _byStatus(StatusSetoran.ditolak);
+    final shouldInterceptBack = widget.onBackToHome != null;
 
-    return DefaultTabController(
-      length: 3,
-      initialIndex: widget.initialTab.index,
-      child: Scaffold(
-        backgroundColor: AppColors.surfaceGrey,
-        appBar: PrimaryAppBar(
-          title: 'Riwayat Transaksi',
-          automaticallyImplyLeading: false,
-          bottom: TabBar(
-            indicatorColor: Colors.white,
-            indicatorWeight: 3,
-            labelColor: Colors.white,
-            unselectedLabelColor: Colors.white70,
-            labelStyle: const TextStyle(
-              fontSize: 13.5,
-              fontWeight: FontWeight.w700,
+    return PopScope(
+      canPop: !shouldInterceptBack,
+      onPopInvokedWithResult: (didPop, result) {
+        if (!didPop && shouldInterceptBack) {
+          _handleBackToHome();
+        }
+      },
+      child: DefaultTabController(
+        length: 3,
+        initialIndex: widget.initialTab.index,
+        child: Scaffold(
+          backgroundColor: AppColors.surfaceGrey,
+          appBar: PrimaryAppBar(
+            title: 'Riwayat Transaksi',
+            automaticallyImplyLeading: false,
+            bottom: TabBar(
+              indicatorColor: Colors.white,
+              indicatorWeight: 3,
+              labelColor: Colors.white,
+              unselectedLabelColor: Colors.white70,
+              labelStyle: const TextStyle(
+                fontSize: 13.5,
+                fontWeight: FontWeight.w700,
+              ),
+              tabs: [
+                _buildTab('Menunggu', pending.length, highlight: true),
+                _buildTab('Diterima', accepted.length),
+                _buildTab('Ditolak', rejected.length),
+              ],
             ),
-            tabs: [
-              _buildTab('Menunggu', pending.length, highlight: true),
-              _buildTab('Diterima', accepted.length),
-              _buildTab('Ditolak', rejected.length),
+          ),
+          body: Column(
+            children: [
+              _buildFilterBar(),
+              Expanded(
+                child: _buildBody(pending, accepted, rejected),
+              ),
             ],
           ),
-        ),
-        body: Column(
-          children: [
-            _buildFilterBar(),
-            Expanded(
-              child: _buildBody(pending, accepted, rejected),
-            ),
-          ],
         ),
       ),
     );
@@ -689,10 +699,6 @@ class HistoryPageState extends State<HistoryPage> {
   }
 }
 
-// ======================================================
-// SKELETON LOADING LIST RIWAYAT
-// ======================================================
-
 class _HistoryListSkeleton extends StatelessWidget {
   const _HistoryListSkeleton();
 
@@ -708,7 +714,7 @@ class _HistoryListSkeleton extends StatelessWidget {
             borderRadius: BorderRadius.circular(16),
             boxShadow: [
               BoxShadow(
-                color: AppColors.primaryDark.withOpacity(0.04),
+                color: AppColors.primaryDark.withValues(alpha: 0.04),
                 blurRadius: 8,
                 offset: const Offset(0, 2),
               ),
@@ -727,7 +733,6 @@ class _HistoryListSkeleton extends StatelessWidget {
               const SizedBox(height: 14),
               const Divider(height: 1, color: AppColors.divider),
               const SizedBox(height: 10),
-
               ...List.generate(4, (index) {
                 return const Padding(
                   padding: EdgeInsets.symmetric(vertical: 10),
@@ -757,10 +762,6 @@ class _HistoryListSkeleton extends StatelessWidget {
     );
   }
 }
-
-// ======================================================
-// DAFTAR PER STATUS
-// ======================================================
 
 class _StatusList extends StatelessWidget {
   final StatusSetoran status;
@@ -819,12 +820,19 @@ class _StatusList extends StatelessWidget {
               padding: const EdgeInsets.only(top: 80),
               child: Column(
                 children: [
-                  Icon(status.icon, size: 48, color: status.color.withOpacity(0.4)),
+                  Icon(
+                    status.icon,
+                    size: 48,
+                    color: status.color.withValues(alpha: 0.4),
+                  ),
                   const SizedBox(height: 12),
                   Text(
                     _emptyText,
                     textAlign: TextAlign.center,
-                    style: const TextStyle(fontSize: 13, color: AppColors.subtitle),
+                    style: const TextStyle(
+                      fontSize: 13,
+                      color: AppColors.subtitle,
+                    ),
                   ),
                 ],
               ),

@@ -33,8 +33,6 @@ class _PersonalInfoPageState extends State<PersonalInfoPage> {
   final _emailController = TextEditingController();
   final _waController = TextEditingController();
   final _alamatController = TextEditingController();
-  final _nomorRekeningController = TextEditingController();
-  final _namaPemilikRekeningController = TextEditingController();
   final _anggotaController = TextEditingController();
 
   String? _selectedKelompok;
@@ -62,8 +60,6 @@ class _PersonalInfoPageState extends State<PersonalInfoPage> {
     _emailController.dispose();
     _waController.dispose();
     _alamatController.dispose();
-    _nomorRekeningController.dispose();
-    _namaPemilikRekeningController.dispose();
     _anggotaController.dispose();
     super.dispose();
   }
@@ -79,30 +75,55 @@ class _PersonalInfoPageState extends State<PersonalInfoPage> {
 
       if (response.statusCode == 200) {
         final data = jsonDecode(response.body);
-        final user = data['data'];
-        final profil = user['profil'];
+        final user = data['data'] ?? {};
+        final profil = user['profil'] ?? {};
 
-        // Simpan email & username ke prefs agar konsisten di halaman lain
         final prefs = await SharedPreferences.getInstance();
-        await prefs.setString('username', user['username'] ?? '');
-        if ((user['email'] ?? '').toString().isNotEmpty) {
-          await prefs.setString('email', user['email']);
+
+        final namaApi = (profil['nama'] ?? '').toString();
+        final usernameApi = (user['username'] ?? '').toString();
+        final emailApi = (user['email'] ?? '').toString();
+        final waApi = (profil['no_hp'] ?? '').toString();
+        final alamatApi = (profil['alamat'] ?? '').toString();
+
+        // Fallback ke SharedPreferences jika API mengembalikan kosong/null
+        final namaFinal =
+            namaApi.isNotEmpty ? namaApi : (prefs.getString('nama_warga') ?? '');
+        final usernameFinal = usernameApi.isNotEmpty
+            ? usernameApi
+            : (prefs.getString('username') ?? '');
+        final emailFinal =
+            emailApi.isNotEmpty ? emailApi : (prefs.getString('email') ?? '');
+        final waFinal =
+            waApi.isNotEmpty ? waApi : (prefs.getString('no_hp') ?? '');
+        final alamatFinal =
+            alamatApi.isNotEmpty ? alamatApi : (prefs.getString('alamat') ?? '');
+
+        // Simpan ke prefs agar konsisten di halaman lain
+        if (usernameFinal.isNotEmpty) {
+          await prefs.setString('username', usernameFinal);
+        }
+        if (emailFinal.isNotEmpty) {
+          await prefs.setString('email', emailFinal);
+        }
+        if (waFinal.isNotEmpty) {
+          await prefs.setString('no_hp', waFinal);
+        }
+        if (alamatFinal.isNotEmpty) {
+          await prefs.setString('alamat', alamatFinal);
         }
 
         setState(() {
           // Isi Controller untuk Form
-          _namaController.text = profil['nama'] ?? '';
-          _usernameController.text = user['username'] ?? '';
-          _emailController.text = user['email'] ?? '';
-          _waController.text = profil['no_hp'] ?? '';
-          _alamatController.text = profil['alamat'] ?? '';
-          _nomorRekeningController.text = profil['nomor_rekening'] ?? '';
-          _namaPemilikRekeningController.text =
-              profil['nama_pemilik_rekening'] ?? '';
+          _namaController.text = namaFinal;
+          _usernameController.text = usernameFinal;
+          _emailController.text = emailFinal;
+          _waController.text = waFinal;
+          _alamatController.text = alamatFinal;
           _anggotaController.text =
               profil['jumlah_anggota_keluarga']?.toString() ?? '1';
 
-          final kelompokApi = profil['kelompok'];
+          final kelompokApi = profil['kelompok'] ?? prefs.getString('kelompok');
           if (kelompokApi != null && _kelompokList.contains(kelompokApi)) {
             _selectedKelompok = kelompokApi;
           } else {
@@ -110,11 +131,11 @@ class _PersonalInfoPageState extends State<PersonalInfoPage> {
           }
 
           // Isi Variabel untuk Tampilan Read-Only
-          _viewNama = profil['nama'] ?? '-';
-          _viewUsername = user['username'] ?? '-';
-          _viewEmail = user['email'] ?? '-';
-          _viewWa = profil['no_hp'] ?? '-';
-          _viewAlamat = profil['alamat'] ?? '-';
+          _viewNama = namaFinal.isNotEmpty ? namaFinal : '-';
+          _viewUsername = usernameFinal.isNotEmpty ? usernameFinal : '-';
+          _viewEmail = emailFinal.isNotEmpty ? emailFinal : '-';
+          _viewWa = waFinal.isNotEmpty ? waFinal : '-';
+          _viewAlamat = alamatFinal.isNotEmpty ? alamatFinal : '-';
           _viewKelompok = _selectedKelompok ?? 'Belum dipilih';
           _viewAnggota = "${profil['jumlah_anggota_keluarga'] ?? 1} Orang";
 
@@ -132,13 +153,29 @@ class _PersonalInfoPageState extends State<PersonalInfoPage> {
     final prefs = await SharedPreferences.getInstance();
     if (!mounted) return;
     setState(() {
-      _namaController.text = prefs.getString('nama_warga') ?? '';
-      _usernameController.text = prefs.getString('username') ?? '';
-      _emailController.text = prefs.getString('email') ?? '';
+      final nama = prefs.getString('nama_warga') ?? '';
+      final username = prefs.getString('username') ?? '';
+      final email = prefs.getString('email') ?? '';
+      final wa = prefs.getString('no_hp') ?? '';
+      final alamat = prefs.getString('alamat') ?? '';
+      final kelompok = prefs.getString('kelompok');
 
-      _viewNama = prefs.getString('nama_warga') ?? '-';
-      _viewUsername = prefs.getString('username') ?? '-';
-      _viewEmail = prefs.getString('email') ?? '-';
+      _namaController.text = nama;
+      _usernameController.text = username;
+      _emailController.text = email;
+      _waController.text = wa;
+      _alamatController.text = alamat;
+
+      if (kelompok != null && _kelompokList.contains(kelompok)) {
+        _selectedKelompok = kelompok;
+      }
+
+      _viewNama = nama.isNotEmpty ? nama : '-';
+      _viewUsername = username.isNotEmpty ? username : '-';
+      _viewEmail = email.isNotEmpty ? email : '-';
+      _viewWa = wa.isNotEmpty ? wa : '-';
+      _viewAlamat = alamat.isNotEmpty ? alamat : '-';
+      _viewKelompok = _selectedKelompok ?? 'Belum dipilih';
 
       _isLoading = false;
     });
@@ -175,17 +212,21 @@ class _PersonalInfoPageState extends State<PersonalInfoPage> {
     setState(() => _isSaving = true);
 
     try {
-      final bodyData = {
-        'username': _usernameController.text.trim(),
-        'email': _emailController.text.trim().toLowerCase(),
-        'nama': _namaController.text.trim(),
-        'kelompok': _selectedKelompok,
-        'no_hp': _waController.text.trim(),
+      final waTrimmed = _waController.text.trim();
+      final alamatTrimmed = _alamatController.text.trim();
+      final namaTrimmed = _namaController.text.trim();
+      final usernameTrimmed = _usernameController.text.trim();
+      final emailTrimmed = _emailController.text.trim().toLowerCase();
+
+      final bodyData = <String, dynamic>{
+        'username': usernameTrimmed,
+        'email': emailTrimmed,
+        'nama': namaTrimmed,
+        if (_selectedKelompok != null) 'kelompok': _selectedKelompok,
+        if (waTrimmed.isNotEmpty) 'no_hp': waTrimmed,
         'jumlah_anggota_keluarga':
             int.tryParse(_anggotaController.text.trim()) ?? 1,
-        'alamat': _alamatController.text.trim(),
-        'nomor_rekening': _nomorRekeningController.text.trim(),
-        'nama_pemilik_rekening': _namaPemilikRekeningController.text.trim(),
+        if (alamatTrimmed.isNotEmpty) 'alamat': alamatTrimmed,
       };
 
       final response = await ApiService.put(
@@ -199,21 +240,26 @@ class _PersonalInfoPageState extends State<PersonalInfoPage> {
       setState(() => _isSaving = false);
 
       if (response.statusCode == 200 && data['status'] == 'success') {
+        final profilServer = data['data']?['profil'] ?? {};
+        final waServer = (profilServer['no_hp'] ?? waTrimmed).toString();
+        final alamatServer = (profilServer['alamat'] ?? alamatTrimmed).toString();
+        final kelompokServer =
+            profilServer['kelompok']?.toString() ?? _selectedKelompok;
+
         final prefs = await SharedPreferences.getInstance();
-        await prefs.setString(
-          'nama_warga',
-          _namaController.text.trim().toUpperCase(),
-        );
-        await prefs.setString('username', _usernameController.text.trim());
-        await prefs.setString(
-          'email',
-          _emailController.text.trim().toLowerCase(),
-        );
+        await prefs.setString('nama_warga', namaTrimmed.toUpperCase());
+        await prefs.setString('username', usernameTrimmed);
+        await prefs.setString('email', emailTrimmed);
+        await prefs.setString('no_hp', waServer);
+        await prefs.setString('alamat', alamatServer);
+        if (kelompokServer != null) {
+          await prefs.setString('kelompok', kelompokServer);
+        }
 
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text("Profil berhasil diperbarui!"),
+          SnackBar(
+            content: Text(data['message'] ?? "Profil berhasil diperbarui!"),
             backgroundColor: AppColors.primary,
           ),
         );
@@ -221,6 +267,14 @@ class _PersonalInfoPageState extends State<PersonalInfoPage> {
         setState(() {
           _isEditMode = false;
           _autovalidateMode = AutovalidateMode.disabled;
+          _viewNama = namaTrimmed;
+          _viewUsername = usernameTrimmed;
+          _viewEmail = emailTrimmed;
+          _viewWa = waServer.isNotEmpty ? waServer : '-';
+          _viewAlamat = alamatServer.isNotEmpty ? alamatServer : '-';
+          _viewKelompok = kelompokServer ?? 'Belum dipilih';
+          _viewAnggota =
+              "${int.tryParse(_anggotaController.text.trim()) ?? 1} Orang";
         });
         await _fetchUserData(showLoading: true);
       } else {
@@ -244,7 +298,6 @@ class _PersonalInfoPageState extends State<PersonalInfoPage> {
     }
   }
 
-  // Dropdown Kelompok modern menggunakan AppDropdownField
   Widget _buildKelompokField() {
     return AppDropdownField<String>(
       label: "Kelompok",
@@ -263,39 +316,166 @@ class _PersonalInfoPageState extends State<PersonalInfoPage> {
     );
   }
 
-  // Widget Bantuan untuk Mode Read-Only agar lebih rapi
-  Widget _buildInfoCard(String label, String value, {int maxLines = 1}) {
+  Widget _buildInfoRow(
+    String label,
+    String value, {
+    bool isLast = false,
+    bool isBadge = false,
+    bool copyable = false,
+  }) {
+    final isUnset = value == 'Belum dipilih' || value == '-';
+
     return Container(
       width: double.infinity,
-      margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 15),
       decoration: BoxDecoration(
-        color: AppColors.surfaceGrey,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: AppColors.border.withValues(alpha: 0.5)),
+        border: isLast
+            ? null
+            : Border(
+                bottom: BorderSide(
+                  color: AppColors.border.withValues(alpha: 0.45),
+                  width: 1,
+                ),
+              ),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  label,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: AppColors.muted,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+                const SizedBox(height: 5),
+                if (isBadge)
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: isUnset
+                          ? const Color(0xFFFEF3C7)
+                          : AppColors.primary.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: Text(
+                      value,
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: isUnset
+                            ? const Color(0xFFB45309)
+                            : AppColors.primary,
+                      ),
+                    ),
+                  )
+                else
+                  Text(
+                    value,
+                    style: const TextStyle(
+                      fontSize: 15,
+                      color: AppColors.textDark,
+                      fontWeight: FontWeight.w600,
+                      height: 1.35,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          if (copyable && value != '-' && value.isNotEmpty)
+            IconButton(
+              onPressed: () {
+                Clipboard.setData(ClipboardData(text: value));
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text("$label berhasil disalin"),
+                    duration: const Duration(seconds: 1),
+                    backgroundColor: AppColors.textDark,
+                  ),
+                );
+              },
+              icon: const Icon(
+                Icons.copy_rounded,
+                size: 18,
+                color: AppColors.muted,
+              ),
+              tooltip: "Salin $label",
+              visualDensity: VisualDensity.compact,
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildReadOnlyView() {
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: AppColors.border.withValues(alpha: 0.55),
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.03),
+            blurRadius: 12,
+            offset: const Offset(0, 4),
+          ),
+        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            label,
-            style: const TextStyle(
-              fontSize: 12,
-              color: AppColors.muted,
-              fontWeight: FontWeight.w500,
+          _buildInfoRow("Nama Lengkap", _viewNama),
+          _buildInfoRow("Nama Pengguna (Username)", _viewUsername),
+          _buildInfoRow("Email", _viewEmail, copyable: true),
+          _buildInfoRow("Nomor WhatsApp", _viewWa, copyable: true),
+          Container(
+            decoration: BoxDecoration(
+              border: Border(
+                bottom: BorderSide(
+                  color: AppColors.border.withValues(alpha: 0.45),
+                  width: 1,
+                ),
+              ),
+            ),
+            child: IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Expanded(
+                    child: _buildInfoRow(
+                      "Kelompok",
+                      _viewKelompok,
+                      isLast: true,
+                      isBadge: true,
+                    ),
+                  ),
+                  VerticalDivider(
+                    width: 1,
+                    thickness: 1,
+                    color: AppColors.border.withValues(alpha: 0.45),
+                  ),
+                  Expanded(
+                    child: _buildInfoRow(
+                      "Anggota Keluarga",
+                      _viewAnggota,
+                      isLast: true,
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
-          const SizedBox(height: 4),
-          Text(
-            value,
-            style: const TextStyle(
-              fontSize: 15,
-              color: AppColors.textDark,
-              fontWeight: FontWeight.bold,
-            ),
-            maxLines: maxLines,
-            overflow: TextOverflow.ellipsis,
-          ),
+          _buildInfoRow("Alamat Lengkap", _viewAlamat, isLast: true),
         ],
       ),
     );
@@ -304,50 +484,41 @@ class _PersonalInfoPageState extends State<PersonalInfoPage> {
   Widget _buildSkeleton() {
     return Padding(
       padding: const EdgeInsets.all(20),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          _buildSkeletonCard(),
-          _buildSkeletonCard(),
-          Row(
-            children: [
-              Expanded(child: _buildSkeletonCard()),
-              const SizedBox(width: 12),
-              Expanded(child: _buildSkeletonCard()),
-            ],
-          ),
-          Row(
-            children: [
-              Expanded(child: _buildSkeletonCard()),
-              const SizedBox(width: 12),
-              Expanded(child: _buildSkeletonCard()),
-            ],
-          ),
-          _buildSkeletonCard(height: 80),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildSkeletonCard({double height = 60}) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      decoration: BoxDecoration(
-        color: AppColors.surfaceGrey,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: AppColors.border.withValues(alpha: 0.5)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const SkeletonBox(width: 100, height: 12),
-          const SizedBox(height: 8),
-          SkeletonBox(
-            width: double.infinity,
-            height: height * 0.35,
-          ),
-        ],
+      child: Container(
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: AppColors.border.withValues(alpha: 0.55)),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: List.generate(6, (index) {
+            final isLast = index == 5;
+            return Container(
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
+              decoration: BoxDecoration(
+                border: isLast
+                    ? null
+                    : Border(
+                        bottom: BorderSide(
+                          color: AppColors.border.withValues(alpha: 0.45),
+                        ),
+                      ),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const SkeletonBox(width: 90, height: 11),
+                  const SizedBox(height: 8),
+                  SkeletonBox(
+                    width: index == 5 ? double.infinity : 180,
+                    height: index == 5 ? 32 : 16,
+                  ),
+                ],
+              ),
+            );
+          }),
+        ),
       ),
     );
   }
@@ -355,7 +526,7 @@ class _PersonalInfoPageState extends State<PersonalInfoPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: AppColors.surfaceGrey,
       appBar: PrimaryAppBar(
         title: "Informasi Pribadi",
         actions: [
@@ -379,235 +550,188 @@ class _PersonalInfoPageState extends State<PersonalInfoPage> {
               child: SingleChildScrollView(
                 padding: const EdgeInsets.all(20),
                 child: _isEditMode
-                    ? Form(
-                        key: _formKey,
-                        autovalidateMode: _autovalidateMode,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            // Nama Lengkap
-                            AppTextField(
-                              label: "Nama Lengkap",
-                              hint: "Masukkan nama lengkap...",
-                              controller: _namaController,
-                              keyboardType: TextInputType.name,
-                              maxLength: 70,
-                              inputFormatters: [
-                                FilteringTextInputFormatter.allow(
-                                  RegExp(r'[a-zA-Z ]'),
-                                ),
-                              ],
-                              validator: (v) {
-                                final nama = (v ?? '').trim();
-                                if (nama.isEmpty) return "Nama wajib diisi";
-                                if (nama.length < 3) {
-                                  return "Nama minimal 3 huruf";
-                                }
-                                if (!RegExp(r'^[a-zA-Z ]+$').hasMatch(nama)) {
-                                  return "Nama hanya boleh huruf";
-                                }
-                                return null;
-                              },
+                    ? Container(
+                        padding: const EdgeInsets.all(18),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(
+                            color: AppColors.border.withValues(alpha: 0.55),
+                          ),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withValues(alpha: 0.03),
+                              blurRadius: 12,
+                              offset: const Offset(0, 4),
                             ),
-                            const SizedBox(height: 16),
-
-                            // Nama Pengguna (Username)
-                            AppTextField(
-                              label: "Nama Pengguna (Username)",
-                              hint: "Masukkan username...",
-                              controller: _usernameController,
-                              maxLength: 30,
-                              inputFormatters: [
-                                FilteringTextInputFormatter.deny(RegExp(r'\s')),
-                              ],
-                              validator: (v) {
-                                final username = (v ?? '').trim();
-                                if (username.isEmpty) {
-                                  return "Username wajib diisi";
-                                }
-                                if (username.length < 3) {
-                                  return "Username minimal 3 karakter";
-                                }
-                                if (username.contains(' ')) {
-                                  return "Username tidak boleh pakai spasi";
-                                }
-                                return null;
-                              },
-                            ),
-                            const SizedBox(height: 16),
-
-                            // Email & Nomor WhatsApp
-                            Row(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Expanded(
-                                  child: AppTextField(
-                                    label: "Email",
-                                    hint: "Email aktif...",
-                                    controller: _emailController,
-                                    keyboardType: TextInputType.emailAddress,
-                                    maxLength: 50,
-                                    inputFormatters: [
-                                      FilteringTextInputFormatter.deny(
-                                        RegExp(r'\s'),
-                                      ),
-                                    ],
-                                    validator: (v) {
-                                      final email =
-                                          (v ?? '').trim().toLowerCase();
-                                      if (email.isEmpty) {
-                                        return "Email wajib diisi";
-                                      }
-                                      final emailRegex = RegExp(
-                                        r'^[\w\-\.+]+@([\w\-]+\.)+[\w\-]{2,4}$',
-                                      );
-                                      if (!emailRegex.hasMatch(email)) {
-                                        return "Format email tidak valid";
-                                      }
-                                      return null;
-                                    },
-                                  ),
-                                ),
-                                const SizedBox(width: 12),
-                                Expanded(
-                                  child: AppTextField(
-                                    label: "Nomor WhatsApp",
-                                    hint: "0812345...",
-                                    controller: _waController,
-                                    keyboardType: TextInputType.phone,
-                                    maxLength: 14,
-                                    inputFormatters: [
-                                      FilteringTextInputFormatter.digitsOnly,
-                                    ],
-                                    validator: (v) {
-                                      final wa = (v ?? '').trim();
-                                      if (wa.isEmpty) {
-                                        return "WhatsApp wajib diisi";
-                                      }
-                                      if (wa.length < 10) {
-                                        return "Minimal 10 digit";
-                                      }
-                                      if (!wa.startsWith('08') &&
-                                          !wa.startsWith('62')) {
-                                        return "Awali 08 atau 62";
-                                      }
-                                      return null;
-                                    },
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 16),
-
-                            // Kelompok & Anggota Keluarga
-                            Row(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Expanded(
-                                  child: _buildKelompokField(),
-                                ),
-                                const SizedBox(width: 12),
-                                Expanded(
-                                  child: AppTextField(
-                                    label: "Anggota Keluarga",
-                                    hint: "Cth: 4",
-                                    controller: _anggotaController,
-                                    keyboardType: TextInputType.number,
-                                    maxLength: 2,
-                                    inputFormatters: [
-                                      FilteringTextInputFormatter.digitsOnly,
-                                    ],
-                                    validator: (v) {
-                                      final raw = (v ?? '').trim();
-                                      if (raw.isEmpty) return "Wajib diisi";
-                                      final n = int.tryParse(raw);
-                                      if (n == null || n < 1 || n > 15) {
-                                        return "Isi angka 1 - 15";
-                                      }
-                                      return null;
-                                    },
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 16),
-
-                            // Alamat Lengkap
-                            AppTextField(
-                              label: "Alamat Lengkap",
-                              hint: "Jalan, Perumahan, RT/RW...",
-                              controller: _alamatController,
-                              maxLines: 2,
-                              maxLength: 200,
-                              keyboardType: TextInputType.multiline,
-                              validator: (v) {
-                                final alamat = (v ?? '').trim();
-                                if (alamat.isEmpty) {
-                                  return "Alamat wajib diisi";
-                                }
-                                if (alamat.length < 10) {
-                                  return "Alamat minimal 10 karakter";
-                                }
-                                return null;
-                              },
-                            ),
-                            const SizedBox(height: 24),
-
-                            PrimaryButton(
-                              text: "Simpan Perubahan",
-                              isLoading: _isSaving,
-                              onPressed: _saveChanges,
-                            ),
-                            const SizedBox(height: 30),
                           ],
                         ),
+                        child: Form(
+                          key: _formKey,
+                          autovalidateMode: _autovalidateMode,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              AppTextField(
+                                label: "Nama Lengkap",
+                                hint: "Masukkan nama lengkap...",
+                                controller: _namaController,
+                                keyboardType: TextInputType.name,
+                                maxLength: 70,
+                                inputFormatters: [
+                                  FilteringTextInputFormatter.allow(
+                                    RegExp(r'[a-zA-Z ]'),
+                                  ),
+                                ],
+                                validator: (v) {
+                                  final nama = (v ?? '').trim();
+                                  if (nama.isEmpty) return "Nama wajib diisi";
+                                  if (nama.length < 3) {
+                                    return "Nama minimal 3 huruf";
+                                  }
+                                  if (!RegExp(r'^[a-zA-Z ]+$').hasMatch(nama)) {
+                                    return "Nama hanya boleh huruf";
+                                  }
+                                  return null;
+                                },
+                              ),
+                              const SizedBox(height: 16),
+                              AppTextField(
+                                label: "Nama Pengguna (Username)",
+                                hint: "Masukkan username...",
+                                controller: _usernameController,
+                                maxLength: 30,
+                                inputFormatters: [
+                                  FilteringTextInputFormatter.deny(
+                                    RegExp(r'\s'),
+                                  ),
+                                ],
+                                validator: (v) {
+                                  final username = (v ?? '').trim();
+                                  if (username.isEmpty) {
+                                    return "Username wajib diisi";
+                                  }
+                                  if (username.length < 3) {
+                                    return "Username minimal 3 karakter";
+                                  }
+                                  if (username.contains(' ')) {
+                                    return "Username tidak boleh pakai spasi";
+                                  }
+                                  return null;
+                                },
+                              ),
+                              const SizedBox(height: 16),
+                              AppTextField(
+                                label: "Email",
+                                hint: "Email aktif...",
+                                controller: _emailController,
+                                keyboardType: TextInputType.emailAddress,
+                                maxLength: 50,
+                                inputFormatters: [
+                                  FilteringTextInputFormatter.deny(
+                                    RegExp(r'\s'),
+                                  ),
+                                ],
+                                validator: (v) {
+                                  final email = (v ?? '').trim().toLowerCase();
+                                  if (email.isEmpty) {
+                                    return "Email wajib diisi";
+                                  }
+                                  final emailRegex = RegExp(
+                                    r'^[\w\-\.+]+@([\w\-]+\.)+[\w\-]{2,}$',
+                                  );
+                                  if (!emailRegex.hasMatch(email)) {
+                                    return "Format email tidak valid";
+                                  }
+                                  return null;
+                                },
+                              ),
+                              const SizedBox(height: 16),
+                              AppTextField(
+                                label: "Nomor WhatsApp",
+                                hint: "0812345...",
+                                controller: _waController,
+                                keyboardType: TextInputType.phone,
+                                maxLength: 14,
+                                inputFormatters: [
+                                  FilteringTextInputFormatter.digitsOnly,
+                                ],
+                                validator: (v) {
+                                  final wa = (v ?? '').trim();
+                                  if (wa.isEmpty) {
+                                    return "WhatsApp wajib diisi";
+                                  }
+                                  if (wa.length < 10) {
+                                    return "Minimal 10 digit";
+                                  }
+                                  if (!wa.startsWith('08') &&
+                                      !wa.startsWith('62')) {
+                                    return "Awali 08 atau 62";
+                                  }
+                                  return null;
+                                },
+                              ),
+                              const SizedBox(height: 16),
+                              Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Expanded(
+                                    child: _buildKelompokField(),
+                                  ),
+                                  const SizedBox(width: 12),
+                                  Expanded(
+                                    child: AppTextField(
+                                      label: "Anggota Keluarga",
+                                      hint: "Cth: 4",
+                                      controller: _anggotaController,
+                                      keyboardType: TextInputType.number,
+                                      maxLength: 2,
+                                      inputFormatters: [
+                                        FilteringTextInputFormatter.digitsOnly,
+                                      ],
+                                      validator: (v) {
+                                        final raw = (v ?? '').trim();
+                                        if (raw.isEmpty) return "Wajib diisi";
+                                        final n = int.tryParse(raw);
+                                        if (n == null || n < 1 || n > 15) {
+                                          return "Isi angka 1 - 15";
+                                        }
+                                        return null;
+                                      },
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 16),
+                              AppTextField(
+                                label: "Alamat Lengkap",
+                                hint: "Jalan, Perumahan, RT/RW...",
+                                controller: _alamatController,
+                                maxLines: 2,
+                                maxLength: 200,
+                                keyboardType: TextInputType.multiline,
+                                validator: (v) {
+                                  final alamat = (v ?? '').trim();
+                                  if (alamat.isEmpty) {
+                                    return "Alamat wajib diisi";
+                                  }
+                                  if (alamat.length < 10) {
+                                    return "Alamat minimal 10 karakter";
+                                  }
+                                  return null;
+                                },
+                              ),
+                              const SizedBox(height: 24),
+                              PrimaryButton(
+                                text: "Simpan Perubahan",
+                                isLoading: _isSaving,
+                                onPressed: _saveChanges,
+                              ),
+                            ],
+                          ),
+                        ),
                       )
-                    : Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          _buildInfoCard("Nama Lengkap", _viewNama),
-                          _buildInfoCard(
-                            "Nama Pengguna (Username)",
-                            _viewUsername,
-                          ),
-                          Row(
-                            children: [
-                              Expanded(
-                                child: _buildInfoCard("Email", _viewEmail),
-                              ),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: _buildInfoCard(
-                                  "Nomor WhatsApp",
-                                  _viewWa,
-                                ),
-                              ),
-                            ],
-                          ),
-                          Row(
-                            children: [
-                              Expanded(
-                                child: _buildInfoCard(
-                                  "Kelompok",
-                                  _viewKelompok,
-                                ),
-                              ),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: _buildInfoCard(
-                                  "Anggota Keluarga",
-                                  _viewAnggota,
-                                ),
-                              ),
-                            ],
-                          ),
-                          _buildInfoCard(
-                            "Alamat Lengkap",
-                            _viewAlamat,
-                            maxLines: 3,
-                          ),
-                        ],
-                      ),
+                    : _buildReadOnlyView(),
               ),
             ),
     );

@@ -1,8 +1,7 @@
-// lib/views/product/product_page.dart
 import 'package:flutter/material.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/app_colors.dart';
+import '../../core/helpers/transaction_helpers.dart';
 import '../../models/product_model.dart';
 import '../../services/api_service.dart';
 import '../../services/product_service.dart';
@@ -12,17 +11,31 @@ import '../../widgets/search_input.dart';
 import '../../widgets/skeleton_box.dart';
 import 'product_detail_page.dart';
 
+String formatHargaProduk(ProductModel product) {
+  final raw = product.hargaFormatted.trim();
+  if (raw.isNotEmpty) {
+    final cleaned = raw.replaceAll(RegExp(r'[^0-9.\-]'), '');
+    final parsed = double.tryParse(cleaned);
+    if (parsed != null) {
+      return formatRupiah(parsed);
+    }
+    return raw;
+  }
+  return formatRupiah(0);
+}
+
 class ProductPage extends StatefulWidget {
   final String tokenWarga;
+  final VoidCallback? onBackToHome;
 
-  const ProductPage({super.key, required this.tokenWarga});
+  const ProductPage({super.key, required this.tokenWarga, this.onBackToHome});
 
   @override
   State<ProductPage> createState() => _ProductPageState();
 }
 
 class _ProductPageState extends State<ProductPage> {
-  static const String _adminPhone = "6281234567890";
+  static const String _adminPhone = "6282141055879";
 
   final ProductService _productService = ProductService();
   late Future<List<ProductModel>> _futureProducts;
@@ -43,22 +56,20 @@ class _ProductPageState extends State<ProductPage> {
     await future.catchError((_) => <ProductModel>[]);
   }
 
-  Future<void> _launchWhatsApp(ProductModel product) async {
-    final phone = (product.nomorWa != null && product.nomorWa!.isNotEmpty)
-        ? product.nomorWa!
-        : _adminPhone;
-    final message =
-        "Halo admin, saya tertarik dengan produk *${product.namaProduk}*. Apakah stoknya masih tersedia?";
-    final uri =
-        Uri.parse("https://wa.me/$phone?text=${Uri.encodeComponent(message)}");
-
-    if (await canLaunchUrl(uri)) {
-      await launchUrl(uri, mode: LaunchMode.externalApplication);
-    } else if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("Tidak dapat membuka WhatsApp")),
-      );
+  void _handleBackToHome() {
+    if (widget.onBackToHome != null) {
+      widget.onBackToHome!();
+    } else if (Navigator.of(context).canPop()) {
+      Navigator.of(context).pop();
     }
+  }
+
+  Future<void> _launchWhatsApp(ProductModel product) async {
+    await ProductDetailPage.openWhatsAppOrder(
+      context,
+      product,
+      fallbackPhone: _adminPhone,
+    );
   }
 
   void _showDetail(ProductModel product) {
@@ -77,89 +88,104 @@ class _ProductPageState extends State<ProductPage> {
   }
 
   Widget _pesan(String teks, {Color color = AppColors.muted}) => Center(
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Text(
-            teks,
-            textAlign: TextAlign.center,
-            style: TextStyle(color: color, fontSize: 14),
-          ),
-        ),
-      );
+    child: Padding(
+      padding: const EdgeInsets.all(16),
+      child: Text(
+        teks,
+        textAlign: TextAlign.center,
+        style: TextStyle(color: color, fontSize: 14),
+      ),
+    ),
+  );
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: Colors.grey[50],
-      appBar: const PrimaryAppBar(
-        title: "Produk Daur Ulang",
-        automaticallyImplyLeading: false,
-      ),
-      body: Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.all(16),
-            child: SearchInput(
-              hintText: "Cari produk daur ulang...",
-              onChanged: (value) =>
-                  setState(() => _keyword = value.toLowerCase().trim()),
+    final shouldInterceptBack =
+        widget.onBackToHome != null || Navigator.of(context).canPop();
+
+    return PopScope(
+      canPop: !shouldInterceptBack,
+      onPopInvokedWithResult: (didPop, result) {
+        if (!didPop && shouldInterceptBack) {
+          _handleBackToHome();
+        }
+      },
+      child: Scaffold(
+        backgroundColor: AppColors.surfaceGrey,
+        appBar: const PrimaryAppBar(
+          title: "Produk Daur Ulang",
+          automaticallyImplyLeading: false,
+        ),
+        body: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.all(16),
+              child: SearchInput(
+                hintText: "Cari produk daur ulang...",
+                onChanged: (value) =>
+                    setState(() => _keyword = value.toLowerCase().trim()),
+              ),
             ),
-          ),
-          Expanded(
-            child: FutureBuilder<List<ProductModel>>(
-              future: _futureProducts,
-              builder: (context, snapshot) {
-                if (snapshot.connectionState == ConnectionState.waiting) {
-                  return const _ProductGridSkeleton();
-                }
-                if (snapshot.hasError) {
-                  return _pesan("Gagal memuat produk:\n${snapshot.error}",
-                      color: Colors.red);
-                }
+            Expanded(
+              child: FutureBuilder<List<ProductModel>>(
+                future: _futureProducts,
+                builder: (context, snapshot) {
+                  if (snapshot.connectionState == ConnectionState.waiting) {
+                    return const _ProductGridSkeleton();
+                  }
+                  if (snapshot.hasError) {
+                    return _pesan(
+                      "Gagal memuat produk:\n${snapshot.error}",
+                      color: AppColors.danger,
+                    );
+                  }
 
-                final semua = snapshot.data ?? [];
-                if (semua.isEmpty) {
-                  return _pesan("Belum ada produk daur ulang tersedia.");
-                }
+                  final semua = snapshot.data ?? [];
+                  if (semua.isEmpty) {
+                    return _pesan("Belum ada produk daur ulang tersedia.");
+                  }
 
-                final productList = semua
-                    .where((p) => p.namaProduk.toLowerCase().contains(_keyword))
-                    .toList();
-                if (productList.isEmpty) {
-                  return _pesan("Produk tidak ditemukan.");
-                }
+                  final productList = semua
+                      .where(
+                        (p) => p.namaProduk.toLowerCase().contains(_keyword),
+                      )
+                      .toList();
+                  if (productList.isEmpty) {
+                    return _pesan("Produk tidak ditemukan.");
+                  }
 
-                return RefreshIndicator(
-                  color: AppColors.primary,
-                  onRefresh: _refresh,
-                  child: GridView.builder(
-                    physics: const AlwaysScrollableScrollPhysics(),
-                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-                    gridDelegate:
-                        const SliverGridDelegateWithFixedCrossAxisCount(
-                      crossAxisCount: 2,
-                      crossAxisSpacing: 16,
-                      mainAxisSpacing: 16,
-                      childAspectRatio: 0.72,
+                  return RefreshIndicator(
+                    color: AppColors.primary,
+                    onRefresh: _refresh,
+                    child: GridView.builder(
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                      gridDelegate:
+                          const SliverGridDelegateWithFixedCrossAxisCount(
+                            crossAxisCount: 2,
+                            crossAxisSpacing: 16,
+                            mainAxisSpacing: 16,
+                            childAspectRatio: 0.72,
+                          ),
+                      itemCount: productList.length,
+                      itemBuilder: (context, index) {
+                        final product = productList[index];
+
+                        return ProductCard(
+                          name: product.namaProduk,
+                          price: formatHargaProduk(product),
+                          imagePath: ApiService.fixImageUrl(product.fotoUrl),
+                          onTap: () => _showDetail(product),
+                          onTapWhatsApp: () => _launchWhatsApp(product),
+                        );
+                      },
                     ),
-                    itemCount: productList.length,
-                    itemBuilder: (context, index) {
-                      final product = productList[index];
-
-                      return ProductCard(
-                        name: product.namaProduk,
-                        price: product.hargaFormatted,
-                        imagePath: ApiService.fixImageUrl(product.fotoUrl),
-                        onTap: () => _showDetail(product),
-                        onTapWhatsApp: () => _launchWhatsApp(product),
-                      );
-                    },
-                  ),
-                );
-              },
+                  );
+                },
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -188,7 +214,7 @@ class _ProductGridSkeleton extends StatelessWidget {
             borderRadius: BorderRadius.circular(16),
             boxShadow: [
               BoxShadow(
-                color: Colors.black.withOpacity(0.04),
+                color: Colors.black.withValues(alpha: 0.04),
                 blurRadius: 8,
                 offset: const Offset(0, 2),
               ),

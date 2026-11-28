@@ -1,11 +1,40 @@
+import 'package:Gemi/services/api_service.dart';
+import 'package:Gemi/services/pengaduan_service.dart';
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
+
 import '../../../../core/app_colors.dart';
 import '../../../../widgets/primary_app_bar.dart';
+import '../pengaduan/riwayat_pengaduan_page.dart';
+import 'about_page.dart';
 
 class PusatBantuanPage extends StatelessWidget {
-  const PusatBantuanPage({super.key});
+  final PengaduanService? pengaduanService;
+
+  const PusatBantuanPage({
+    super.key,
+    this.pengaduanService,
+  });
+
+  Future<PengaduanService?> _resolvePengaduanService() async {
+    if (pengaduanService != null) {
+      return pengaduanService;
+    }
+
+    final prefs = await SharedPreferences.getInstance();
+    final token = (prefs.getString('auth_token') ?? '').trim();
+
+    if (token.isEmpty) {
+      return null;
+    }
+
+    return PengaduanService(
+      baseUrl: ApiService.baseUrl,
+      token: token,
+    );
+  }
 
   Future<void> _launchURL(BuildContext context, String url) async {
     final Uri uri = Uri.parse(url);
@@ -28,6 +57,28 @@ class PusatBantuanPage extends StatelessWidget {
         ),
       );
     }
+  }
+
+  Future<void> _openPengaduanPage(BuildContext context) async {
+    final service = await _resolvePengaduanService();
+    if (!context.mounted) return;
+
+    if (service == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Sesi berakhir, silakan login ulang.'),
+          backgroundColor: AppColors.danger,
+        ),
+      );
+      return;
+    }
+
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => RiwayatPengaduanPage(service: service),
+      ),
+    );
   }
 
   void _showWorkingHours(BuildContext context) {
@@ -194,43 +245,98 @@ class PusatBantuanPage extends StatelessWidget {
                 _ActionButton(
                   icon: FluentIcons.call_24_regular,
                   label: "Telepon",
-                  onTap: () => _launchURL(context, "tel:+6282141055878"),
+                  onTap: () => _launchURL(context, "tel:+6282141055879"),
                 ),
                 _ActionButton(
                   icon: FluentIcons.mail_24_regular,
                   label: "Kirim e-mail",
-                  onTap: () => _launchURL(context, "mailto:BSSkontact@gmail.com"),
+                  onTap: () => _launchURL(context, "mailto:gemiotps@gmail.com"),
                 ),
                 _ActionButton(
                   icon: FluentIcons.chat_24_regular,
                   label: "Chat kami",
-                  onTap: () => _launchURL(context, "https://wa.me/6282141055878"),
+                  onTap: () => _launchURL(context, "https://wa.me/6282141055879"),
                 ),
               ],
             ),
 
             const SizedBox(height: 40),
             const Divider(),
-            const SizedBox(height: 16),
+            const SizedBox(height: 8),
 
-            // Menu Footer
-            const Row(
-              children: [
-                Icon(
-                  FluentIcons.person_support_24_regular,
-                  color: AppColors.primary,
-                  size: 22,
-                ),
-                SizedBox(width: 12),
-                Text(
-                  "Tentang Gemi",
-                  style: TextStyle(
-                    fontSize: 14,
-                    color: AppColors.textDark,
+            // Menu Footer 1: Menuju Halaman FAQ (Tentang Gemi)
+            InkWell(
+              onTap: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (context) => const AboutPage(),
                   ),
+                );
+              },
+              borderRadius: BorderRadius.circular(10),
+              child: const Padding(
+                padding: EdgeInsets.symmetric(vertical: 12, horizontal: 4),
+                child: Row(
+                  children: [
+                    Icon(
+                      FluentIcons.person_support_24_regular,
+                      color: AppColors.primary,
+                      size: 22,
+                    ),
+                    SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        "Tentang Gemi (FAQ)",
+                        style: TextStyle(
+                          fontSize: 14,
+                          color: AppColors.textDark,
+                        ),
+                      ),
+                    ),
+                    Icon(
+                      FluentIcons.chevron_right_16_regular,
+                      color: AppColors.muted,
+                      size: 16,
+                    ),
+                  ],
                 ),
-              ],
+              ),
             ),
+
+            // Menu Footer 2: Langsung menuju Halaman Riwayat & Pengaduan
+            InkWell(
+              onTap: () => _openPengaduanPage(context),
+              borderRadius: BorderRadius.circular(10),
+              child: const Padding(
+                padding: EdgeInsets.symmetric(vertical: 12, horizontal: 4),
+                child: Row(
+                  children: [
+                    Icon(
+                      FluentIcons.chat_warning_24_regular,
+                      color: AppColors.primary,
+                      size: 22,
+                    ),
+                    SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        "Ajukan Pengaduan",
+                        style: TextStyle(
+                          fontSize: 14,
+                          color: AppColors.textDark,
+                        ),
+                      ),
+                    ),
+                    Icon(
+                      FluentIcons.chevron_right_16_regular,
+                      color: AppColors.muted,
+                      size: 16,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+
             const SizedBox(height: 40),
           ],
         ),

@@ -1,20 +1,96 @@
 import 'package:flutter/material.dart';
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../../core/app_colors.dart';
+import '../../../../services/api_service.dart';
+import '../../../../services/pengaduan_service.dart';
 import '../../../../widgets/primary_app_bar.dart';
+import '../pengaduan/riwayat_pengaduan_page.dart';
+import 'tentang_bank_sampah_page.dart';
 
 class HelpCenterPage extends StatelessWidget {
-  const HelpCenterPage({super.key});
+  final PengaduanService? pengaduanService;
 
-  // Fungsi untuk membuka link
-  Future<void> _launchURL(String url) async {
-    final Uri uri = Uri.parse(url);
-    if (!await launchUrl(uri, mode: LaunchMode.externalApplication)) {
-      throw Exception('Tidak bisa membuka link: $url');
+  const HelpCenterPage({super.key, this.pengaduanService});
+
+  Future<PengaduanService?> _resolvePengaduanService() async {
+    if (pengaduanService != null) {
+      return pengaduanService;
     }
+
+    final prefs = await SharedPreferences.getInstance();
+    const tokenKeys = [
+      'auth_token',
+      'token',
+      'access_token',
+      'token_warga',
+      'bearer_token',
+    ];
+
+    String token = '';
+    for (final key in tokenKeys) {
+      final value = prefs.getString(key);
+      if (value != null && value.trim().isNotEmpty) {
+        token = value.trim();
+        break;
+      }
+    }
+
+    if (token.isEmpty) {
+      return null;
+    }
+
+    return PengaduanService(baseUrl: ApiService.baseUrl, token: token);
+  }
+
+  Future<void> _launchURL(BuildContext context, String url) async {
+    final Uri uri = Uri.parse(url);
+    final LaunchMode mode = url.startsWith('mailto:')
+        ? LaunchMode.platformDefault
+        : LaunchMode.externalApplication;
+
+    try {
+      final bool launched = await launchUrl(uri, mode: mode);
+      if (!launched && context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Tidak bisa membuka tautan: $url'),
+            backgroundColor: AppColors.danger,
+          ),
+        );
+      }
+    } catch (_) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Tidak bisa membuka tautan: $url'),
+          backgroundColor: AppColors.danger,
+        ),
+      );
+    }
+  }
+
+  Future<void> _bukaPengaduan(BuildContext context) async {
+    final service = await _resolvePengaduanService();
+    if (!context.mounted) return;
+
+    if (service == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Silakan login ulang untuk mengakses pengaduan.'),
+          backgroundColor: AppColors.danger,
+        ),
+      );
+      return;
+    }
+
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => RiwayatPengaduanPage(service: service)),
+    );
   }
 
   @override
@@ -27,7 +103,6 @@ class HelpCenterPage extends StatelessWidget {
         child: SingleChildScrollView(
           child: Column(
             children: [
-              // Header Ilustrasi CS dengan Lengkungan Cembung
               ClipPath(
                 clipper: _HeaderClipper(),
                 child: Container(
@@ -55,7 +130,6 @@ class HelpCenterPage extends StatelessWidget {
 
               const SizedBox(height: 20),
 
-              // Isi / Topik Bantuan
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 20),
                 child: Column(
@@ -74,21 +148,22 @@ class HelpCenterPage extends StatelessWidget {
                     _TopicCard(
                       icon: FluentIcons.chat_help_24_regular,
                       title: "Ajukan Pengaduan",
-                      subtitle:
-                          "Sampaikan kendala transaksi, penimbangan, atau layanan Bank Sampah di sini",
-                      onTap: () => _launchURL(
-                        "https://wa.me/6282141055878?text=Halo%20Admin,%20saya%20ingin%20mengajukan%20pengaduan",
-                      ),
+                      subtitle: "Sampaikan kendala transaksi, penimbangan, atau layanan Bank Sampah di sini",
+                      onTap: () => _bukaPengaduan(context),
                     ),
                     const SizedBox(height: 12),
 
                     _TopicCard(
                       icon: FluentIcons.info_24_regular,
                       title: "Tentang Bank Sampah Sahabat Ibu",
-                      subtitle:
-                          "Dapatkan informasi dan pertanyaan yang sering diajukan oleh masyarakat",
+                      subtitle: "Dapatkan informasi dan pertanyaan yang sering diajukan oleh masyarakat",
                       onTap: () {
-                        // isi link navigasi tentang bank sampah
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => const TentangBankSampahPage(),
+                          ),
+                        );
                       },
                     ),
                   ],
@@ -97,7 +172,6 @@ class HelpCenterPage extends StatelessWidget {
 
               const SizedBox(height: 20),
 
-              // Sosial Media / Hubungi Kami
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 20),
                 child: Column(
@@ -126,9 +200,11 @@ class HelpCenterPage extends StatelessWidget {
                             iconBgColor: const Color(0xFFE8F8ED),
                             iconColor: const Color(0xFF25D366),
                             title: "WhatsApp",
-                            subtitle: "+62 821-4105-5878",
-                            onTap: () =>
-                                _launchURL("https://wa.me/6282141055878"),
+                            subtitle: "+62 821-4105-5879",
+                            onTap: () => _launchURL(
+                              context,
+                              "https://wa.me/6282141055879",
+                            ),
                           ),
                           const Divider(
                             height: 1,
@@ -143,7 +219,8 @@ class HelpCenterPage extends StatelessWidget {
                             title: "Instagram",
                             subtitle: "@banksampah_sahabatibu",
                             onTap: () => _launchURL(
-                              "https://instagram.com/banksampah_sahabatibu",
+                              context,
+                              "https://www.instagram.com/banksampah_sahabatibu",
                             ),
                           ),
                           const Divider(
@@ -157,9 +234,10 @@ class HelpCenterPage extends StatelessWidget {
                             iconBgColor: AppColors.neutralLight,
                             iconColor: AppColors.text,
                             title: "Tiktok",
-                            subtitle: "@banksampah_sahabatibu",
+                            subtitle: "@ganeza.evy",
                             onTap: () => _launchURL(
-                              "https://tiktok.com/@banksampah_sahabatibu",
+                              context,
+                              "https://www.tiktok.com/@ganeza.evy",
                             ),
                           ),
                           const Divider(
@@ -173,9 +251,11 @@ class HelpCenterPage extends StatelessWidget {
                             iconBgColor: const Color(0xFFFFECEE),
                             iconColor: AppColors.danger,
                             title: "Email",
-                            subtitle: "BSSIcontact@gmail.com",
-                            onTap: () =>
-                                _launchURL("mailto:BSSIcontact@gmail.com"),
+                            subtitle: "sahabatibu.contact@gmail.com",
+                            onTap: () => _launchURL(
+                              context,
+                              "mailto:sahabatibu.contact@gmail.com",
+                            ),
                           ),
                         ],
                       ),
@@ -191,7 +271,6 @@ class HelpCenterPage extends StatelessWidget {
     );
   }
 
-  // Widget Bantuan untuk List Topik
   Widget _TopicCard({
     required IconData icon,
     required String title,
@@ -259,9 +338,8 @@ class HelpCenterPage extends StatelessWidget {
     );
   }
 
-  // Widget Bantuan untuk Item Kontak
   Widget _ContactItem({
-    required dynamic icon, // Mendukung IconData (FluentIcons) maupun FaIconData
+    required dynamic icon,
     required Color iconBgColor,
     required Color iconColor,
     required String title,
@@ -300,7 +378,6 @@ class HelpCenterPage extends StatelessWidget {
   }
 }
 
-// Custom Clipper untuk membuat lengkungan cembung bagian bawah header
 class _HeaderClipper extends CustomClipper<Path> {
   @override
   Path getClip(Size size) {

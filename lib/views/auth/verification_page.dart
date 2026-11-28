@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../core/app_colors.dart';
@@ -20,10 +21,37 @@ class _VerificationPageState extends State<VerificationPage> {
     (_) => TextEditingController(),
   );
   final List<FocusNode> _focusNodes = List.generate(6, (_) => FocusNode());
+
   bool _isLoading = false;
+  bool _isResending = false;
+  int _resendSeconds = 60;
+  Timer? _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    _startResendTimer();
+  }
+
+  void _startResendTimer() {
+    _timer?.cancel();
+    setState(() => _resendSeconds = 60);
+    _timer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      if (!mounted) {
+        timer.cancel();
+        return;
+      }
+      if (_resendSeconds > 0) {
+        setState(() => _resendSeconds--);
+      } else {
+        timer.cancel();
+      }
+    });
+  }
 
   @override
   void dispose() {
+    _timer?.cancel();
     for (var c in _controllers) {
       c.dispose();
     }
@@ -31,6 +59,49 @@ class _VerificationPageState extends State<VerificationPage> {
       f.dispose();
     }
     super.dispose();
+  }
+
+  Future<void> _resendOtp() async {
+    if (_resendSeconds > 0 || _isResending) return;
+
+    setState(() => _isResending = true);
+
+    final email = widget.email.trim().toLowerCase();
+    final result = await ForgotPasswordService.sendOtp(email);
+
+    if (!mounted) return;
+    setState(() => _isResending = false);
+
+    final statusCode = result['statusCode'];
+    final isSuccess = statusCode == 200 || statusCode == 201;
+
+    if (isSuccess) {
+      for (var c in _controllers) {
+        c.clear();
+      }
+      FocusScope.of(context).requestFocus(_focusNodes[0]);
+      _startResendTimer();
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            result['message'] ?? 'Kode OTP baru telah dikirim ke email Anda.',
+          ),
+          backgroundColor: AppColors.primary,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            result['message'] ?? 'Gagal mengirim ulang kode OTP.',
+          ),
+          backgroundColor: AppColors.danger,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    }
   }
 
   Future<void> _verify() async {
@@ -167,15 +238,53 @@ class _VerificationPageState extends State<VerificationPage> {
                 );
               }),
             ),
-            const SizedBox(height: 24),
-
+            const SizedBox(height: 20),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                const Text(
+                  "Tidak menerima kode? ",
+                  style: TextStyle(fontSize: 12, color: AppColors.subtitle),
+                ),
+                if (_isResending)
+                  const SizedBox(
+                    width: 14,
+                    height: 14,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: AppColors.primary,
+                    ),
+                  )
+                else if (_resendSeconds > 0)
+                  Text(
+                    "Kirim ulang (${_resendSeconds}d)",
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.bold,
+                      color: AppColors.subtitle,
+                    ),
+                  )
+                else
+                  GestureDetector(
+                    onTap: _resendOtp,
+                    child: const Text(
+                      "Kirim ulang",
+                      style: TextStyle(
+                        color: AppColors.primary,
+                        fontSize: 12,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 20),
             PrimaryButton(
               text: 'Verifikasi',
               isLoading: _isLoading,
               onPressed: _verify,
             ),
             const SizedBox(height: 16),
-
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [

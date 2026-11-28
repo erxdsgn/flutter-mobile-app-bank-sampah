@@ -11,6 +11,7 @@ import '../../services/auth_service.dart';
 import '../../widgets/app_text_field.dart';
 import '../../widgets/primary_button.dart';
 import '../main/main_navigation.dart';
+import 'check_email_page.dart';
 import 'forgot_password_page.dart';
 import 'register_page.dart';
 
@@ -106,10 +107,8 @@ class _LoginPageState extends State<LoginPage> {
     setState(() => _isLoading = true);
 
     final identifier = _identifierController.text.trim();
-    final result = await _authService.login(
-      identifier,
-      _passwordController.text,
-    );
+    final password = _passwordController.text;
+    final result = await _authService.login(identifier, password);
 
     if (!mounted) return;
     setState(() => _isLoading = false);
@@ -160,6 +159,21 @@ class _LoginPageState extends State<LoginPage> {
           ),
         ),
         (route) => false,
+      );
+    } else if (result['requiresVerification'] == true) {
+      final targetEmail =
+          (result['email'] != null && result['email'].toString().isNotEmpty)
+          ? result['email'].toString()
+          : identifier;
+
+      _showSnackBar(
+        result['message'] ??
+            'Email belum dikonfirmasi. Silakan cek email Anda.',
+        isError: true,
+      );
+
+      Navigator.of(context).push(
+        MaterialPageRoute(builder: (_) => CheckEmailPage(email: targetEmail)),
       );
     } else {
       _showSnackBar(result['message'] ?? 'Login gagal', isError: true);

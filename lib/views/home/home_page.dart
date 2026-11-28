@@ -17,6 +17,7 @@ import '../../models/artikel_model.dart';
 import '../../models/transaksi_model.dart';
 import '../../services/api_service.dart';
 import '../../services/artikel_service.dart';
+import '../../services/pengaduan_service.dart';
 import '../../services/setoran_service.dart';
 import '../../widgets/balance_card.dart';
 import '../../widgets/reminder_banner.dart';
@@ -89,6 +90,54 @@ class HomePageState extends State<HomePage> {
     _loadBalance();
     _loadRiwayat();
     _loadHomeArtikel();
+  }
+
+  Future<PengaduanService?> _buildPengaduanService() async {
+    final prefs = await SharedPreferences.getInstance();
+    const tokenKeys = [
+      'auth_token',
+      'token',
+      'access_token',
+      'token_warga',
+      'bearer_token',
+    ];
+
+    String token = '';
+    for (final key in tokenKeys) {
+      final value = prefs.getString(key);
+      if (value != null && value.trim().isNotEmpty) {
+        token = value.trim();
+        break;
+      }
+    }
+
+    if (token.isEmpty) {
+      return null;
+    }
+
+    final rawBaseUrl = prefs.getString('base_url') ??
+        prefs.getString('api_base_url') ??
+        ApiService.baseUrl;
+    final cleanBase = rawBaseUrl.trim().replaceAll(RegExp(r'/+$'), '');
+    final apiBaseUrl =
+        cleanBase.endsWith('/api') ? cleanBase : '$cleanBase/api';
+
+    return PengaduanService(
+      baseUrl: apiBaseUrl,
+      token: token,
+    );
+  }
+
+  Future<void> _openHelpCenter() async {
+    final service = await _buildPengaduanService();
+    if (!mounted) return;
+
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => HelpCenterPage(pengaduanService: service),
+      ),
+    );
   }
 
   Future<void> _loadHomeArtikel() async {
@@ -364,13 +413,9 @@ class HomePageState extends State<HomePage> {
     );
   }
 
-  // ============================================================
-  // _loadBalance(): Fetch saldo dari endpoint /me (SUDAH ADA di api.php)
-  // ============================================================
   Future<void> _loadBalance() async {
     final prefs = await SharedPreferences.getInstance();
 
-    // 1) Tampilkan cache lokal dulu agar UI cepat responsif.
     final cachedSaldo = prefs.getDouble('saldo_warga') ??
         prefs.getDouble('saldo') ??
         0.0;
@@ -389,7 +434,6 @@ class HomePageState extends State<HomePage> {
       });
     }
 
-    // 2) Fetch data terbaru dari API — pakai endpoint /me.
     try {
       final token = prefs.getString('auth_token') ??
           prefs.getString('token') ??
@@ -408,19 +452,12 @@ class HomePageState extends State<HomePage> {
         return;
       }
 
-      // Parse struktur respons /me. Mendukung beberapa bentuk:
-      // A) { data: { profil: { saldo, ... } } }
-      // B) { data: { user: {...}, profil: {...} } }
-      // C) { data: { warga: { saldo, ... } } }
-      // D) { data: { saldo, ... } }
-      // E) { profil: {...} } / { saldo, ... }  (tanpa data wrapper)
       final dynamic body = jsonDecode(response.body);
       final Map root = (body is Map) ? body : <String, dynamic>{};
 
       final Map data =
           (root['data'] is Map) ? root['data'] as Map : root;
 
-      // Cari objek yang berisi saldo — coba beberapa lokasi umum.
       Map? profil;
       final candidates = <dynamic>[
         data['profil'],
@@ -436,7 +473,6 @@ class HomePageState extends State<HomePage> {
           break;
         }
       }
-      // Fallback: kalau saldo langsung ada di `data` atau `root`.
       profil ??= (data.containsKey('saldo') || data.containsKey('balance'))
           ? data
           : (root.containsKey('saldo') || root.containsKey('balance'))
@@ -457,7 +493,6 @@ class HomePageState extends State<HomePage> {
 
       debugPrint('[ME] Saldo fresh: $freshSaldo');
 
-      // 3) Simpan ke prefs — tulis dua key sekaligus biar konsisten.
       await prefs.setDouble('saldo_warga', freshSaldo);
       await prefs.setDouble('saldo', freshSaldo);
       await prefs.setString('nomor_rekening', freshNoRek);
@@ -479,7 +514,6 @@ class HomePageState extends State<HomePage> {
     }
   }
 
-  /// Parsing saldo yang aman dari num / string berformat Rp.
   double _parseSaldo(dynamic value) {
     if (value == null) return 0.0;
     if (value is num) return value.toDouble();
@@ -487,10 +521,8 @@ class HomePageState extends State<HomePage> {
       String s = value.trim().replaceAll('Rp', '').replaceAll(' ', '');
       if (s.isEmpty) return 0.0;
       if (s.contains('.') && s.contains(',')) {
-        // 5.000,50 -> 5000.50
         s = s.replaceAll('.', '').replaceAll(',', '.');
       } else if (s.contains('.')) {
-        // 5.000 -> 5000 (3 digit di belakang titik = ribuan)
         final parts = s.split('.');
         if (parts.last.length == 3) s = s.replaceAll('.', '');
       } else if (s.contains(',')) {
@@ -500,7 +532,6 @@ class HomePageState extends State<HomePage> {
     }
     return 0.0;
   }
-  // ============================================================
 
   @override
   void dispose() {
@@ -837,12 +868,7 @@ class HomePageState extends State<HomePage> {
           icon: FluentIcons.headset_24_regular,
           bgColor: iconBgColor,
           iconColor: iconColor,
-          onTap: () {
-            Navigator.push(
-              context,
-              MaterialPageRoute(builder: (context) => const HelpCenterPage()),
-            );
-          },
+          onTap: _openHelpCenter,
         ),
       ],
     );

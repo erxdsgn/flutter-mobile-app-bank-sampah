@@ -1,24 +1,69 @@
-// lib/views/product/product_detail_page.dart
 import 'package:flutter/material.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/app_colors.dart';
 import '../../models/product_model.dart';
 import '../../services/api_service.dart';
 import '../../widgets/skeleton_box.dart';
+import 'product_page.dart';
 
 class ProductDetailPage extends StatelessWidget {
+  static const String whatsappAdminPhone = "6282141055879";
+
   final ProductModel product;
 
-  /// Dipanggil saat tombol "Pesan" ditekan (dibuka WhatsApp oleh ProductPage).
+  /// Opsional: jika tidak diberikan, akan langsung membuka WhatsApp ke 6282141055879.
   final VoidCallback? onPesan;
 
   const ProductDetailPage({super.key, required this.product, this.onPesan});
+
+  static Future<void> openWhatsAppOrder(
+    BuildContext context,
+    ProductModel product, {
+    String fallbackPhone = whatsappAdminPhone,
+  }) async {
+    final rawPhone = (product.nomorWa != null && product.nomorWa!.trim().isNotEmpty)
+        ? product.nomorWa!.trim()
+        : fallbackPhone;
+    final cleanPhone = rawPhone.replaceAll(RegExp(r'[^0-9]'), '');
+    final targetPhone = cleanPhone.isNotEmpty ? cleanPhone : fallbackPhone;
+
+    final message =
+        "Halo admin, saya ingin memesan produk *${product.namaProduk}*. Apakah stoknya masih tersedia?";
+    final uri = Uri.parse(
+      "https://wa.me/$targetPhone?text=${Uri.encodeComponent(message)}",
+    );
+
+    try {
+      final launched = await launchUrl(
+        uri,
+        mode: LaunchMode.externalApplication,
+      );
+      if (!launched && context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text("Tidak dapat membuka WhatsApp"),
+            backgroundColor: AppColors.danger,
+          ),
+        );
+      }
+    } catch (_) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text("Tidak dapat membuka WhatsApp"),
+          backgroundColor: AppColors.danger,
+        ),
+      );
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     final imageUrl = ApiService.fixImageUrl(product.fotoUrl);
     final stokMenipis = product.stok <= 5;
+    final formattedPrice = formatHargaProduk(product);
 
     return Container(
       decoration: const BoxDecoration(
@@ -38,7 +83,7 @@ class ProductDetailPage extends StatelessWidget {
                     padding: const EdgeInsets.all(8),
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
-                      border: Border.all(color: const Color(0xFFCCCCCC)),
+                      border: Border.all(color: AppColors.border),
                     ),
                     child: const Icon(
                       Icons.close,
@@ -67,7 +112,7 @@ class ProductDetailPage extends StatelessWidget {
                         child: ClipRRect(
                           borderRadius: BorderRadius.circular(24),
                           child: Container(
-                            color: const Color(0xFFE8F5E9),
+                            color: AppColors.surfaceTint,
                             child: imageUrl.isNotEmpty
                                 ? Image.network(
                                     imageUrl,
@@ -123,11 +168,14 @@ class ProductDetailPage extends StatelessWidget {
                       Row(
                         children: [
                           Container(
-                            width: 32,
-                            height: 32,
+                            width: 34,
+                            height: 34,
                             decoration: BoxDecoration(
                               gradient: const LinearGradient(
-                                colors: [Color(0xFF45DD60), Color(0xFF38B54E)],
+                                colors: [
+                                  AppColors.primaryLight,
+                                  AppColors.primaryDark,
+                                ],
                                 begin: Alignment.topLeft,
                                 end: Alignment.bottomRight,
                               ),
@@ -141,17 +189,17 @@ class ProductDetailPage extends StatelessWidget {
                               child: Icon(
                                 Icons.sell_outlined,
                                 color: Colors.white,
-                                size: 16,
+                                size: 17,
                               ),
                             ),
                           ),
                           const SizedBox(width: 10),
                           Text(
-                            product.hargaFormatted,
+                            formattedPrice,
                             style: const TextStyle(
-                              fontSize: 18,
-                              fontWeight: FontWeight.bold,
-                              color: AppColors.green,
+                              fontSize: 21,
+                              fontWeight: FontWeight.w800,
+                              color: AppColors.primaryDark,
                             ),
                           ),
                         ],
@@ -163,8 +211,8 @@ class ProductDetailPage extends StatelessWidget {
                         ),
                         decoration: BoxDecoration(
                           color: stokMenipis
-                              ? const Color(0xFFFFF3E0)
-                              : const Color(0xFFF1F1F1),
+                              ? AppColors.warningBg
+                              : AppColors.neutralLight,
                           borderRadius: BorderRadius.circular(8),
                         ),
                         child: Row(
@@ -173,7 +221,7 @@ class ProductDetailPage extends StatelessWidget {
                               Icons.inventory_2_outlined,
                               size: 14,
                               color: stokMenipis
-                                  ? Colors.orange.shade800
+                                  ? AppColors.warningText
                                   : AppColors.muted,
                             ),
                             const SizedBox(width: 4),
@@ -182,7 +230,7 @@ class ProductDetailPage extends StatelessWidget {
                               style: TextStyle(
                                 fontSize: 12,
                                 color: stokMenipis
-                                    ? Colors.orange.shade800
+                                    ? AppColors.warningText
                                     : AppColors.muted,
                               ),
                             ),
@@ -197,14 +245,14 @@ class ProductDetailPage extends StatelessWidget {
                   Container(
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFE8F5E9),
+                      color: AppColors.surfaceTint,
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: const Row(
                       children: [
                         Icon(
                           Icons.info_outline,
-                          color: AppColors.green,
+                          color: AppColors.primaryDark,
                           size: 18,
                         ),
                         SizedBox(width: 8),
@@ -255,15 +303,16 @@ class ProductDetailPage extends StatelessWidget {
               padding: const EdgeInsets.all(24),
               decoration: const BoxDecoration(
                 color: Colors.white,
-                border: Border(top: BorderSide(color: Color(0xFFF1F1F1))),
+                border: Border(top: BorderSide(color: AppColors.border)),
               ),
               child: SizedBox(
                 width: double.infinity,
                 height: 50,
                 child: ElevatedButton.icon(
-                  onPressed: onPesan,
+                  onPressed: onPesan ??
+                      () => openWhatsAppOrder(context, product),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.green,
+                    backgroundColor: AppColors.primary,
                     elevation: 0,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(12),

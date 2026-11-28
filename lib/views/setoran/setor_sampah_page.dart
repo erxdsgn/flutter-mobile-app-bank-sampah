@@ -45,7 +45,6 @@ class _SetorSampahPageState extends State<SetorSampahPage> {
   String? _resolvedToken;
   String _resolvedNamaWarga = 'WARGA';
 
-  static const double _batasTotalSetoran = 100.0;
   static const int _maxFotoBytes = 2 * 1024 * 1024;
 
   @override
@@ -114,10 +113,31 @@ class _SetorSampahPageState extends State<SetorSampahPage> {
   double get _totalPendapatan =>
       _items.fold<double>(0, (sum, i) => sum + i.subtotal);
 
-  double get _totalKeseluruhanJumlah =>
-      _items.fold(0.0, (sum, item) => sum + item.jumlah);
+  /// Menghitung total jumlah yang dikelompokkan berdasarkan masing-masing satuannya
+  Map<String, double> get _totalPerSatuan {
+    final totals = <String, double>{};
+    for (final item in _items) {
+      final unit = item.kategori.satuan.toLowerCase().trim();
+      totals[unit] = (totals[unit] ?? 0) + item.jumlah;
+    }
+    return totals;
+  }
 
-  bool get _isMelebihiBatas => _totalKeseluruhanJumlah > _batasTotalSetoran;
+  /// Mengecek satuan mana saja yang melebihi batas maksimalnya
+  List<String> get _daftarPesanMelebihiBatas {
+    final errors = <String>[];
+    _totalPerSatuan.forEach((satuan, total) {
+      final batas = Formatters.maxTotalSetoran(satuan);
+      if (total > batas) {
+        errors.add(
+          'Total $satuan (${Formatters.jumlah(total, satuan)}) melebihi batas maks. ${Formatters.jumlah(batas, satuan)}',
+        );
+      }
+    });
+    return errors;
+  }
+
+  bool get _isMelebihiBatas => _daftarPesanMelebihiBatas.isNotEmpty;
 
   String get _summaryTotalSampah {
     if (_items.isEmpty) return '0 kg';
@@ -142,10 +162,20 @@ class _SetorSampahPageState extends State<SetorSampahPage> {
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (context) {
-        return TambahSampahPage(
-          daftarKategori: _categories,
-          namaWarga: _resolvedNamaWarga,
-          itemYangSudahAda: _items,
+        return DraggableScrollableSheet(
+          initialChildSize: 0.65,
+          minChildSize: 0.48,
+          maxChildSize: 0.92,
+          expand: false,
+          builder: (context, scrollController) {
+            return TambahSampahPage(
+              daftarKategori: _categories,
+              namaWarga: _resolvedNamaWarga,
+              itemYangSudahAda: _items,
+              scrollController: scrollController,
+              totalPerSatuanSaatIni: _totalPerSatuan,
+            );
+          },
         );
       },
     );
@@ -158,11 +188,26 @@ class _SetorSampahPageState extends State<SetorSampahPage> {
       );
       if (index >= 0) {
         final total = _items[index].jumlah + res.jumlah;
-        _items[index].jumlah = double.parse(total.toStringAsFixed(2));
+        final satuan = _items[index].kategori.satuan;
+        final jumlahAkhir = Formatters.bolehDesimal(satuan)
+            ? double.parse(total.toStringAsFixed(2))
+            : total.roundToDouble();
+
+        _items[index] = ItemSetoranModel(
+          kategori: _items[index].kategori,
+          jumlah: jumlahAkhir,
+        );
       } else {
         _items.add(res);
       }
     });
+
+    if (_isMelebihiBatas && mounted) {
+      _showSnackBar(
+        '${_daftarPesanMelebihiBatas.first}. Silakan kurangi.',
+        isError: true,
+      );
+    }
   }
 
   Future<void> _pilihFoto(ImageSource source) async {
@@ -180,7 +225,8 @@ class _SetorSampahPageState extends State<SetorSampahPage> {
       if (bytes > _maxFotoBytes) {
         if (mounted) {
           _showSnackBar(
-            'Ukuran foto (${_formatUkuranFile(bytes)}) melebihi batas maksimal 2 MB',
+            'Ukuran foto (${_formatUkuranFile(bytes)}) melebihi batas maksimal 2 MB. '
+            'Coba kompres atau pilih foto lain.',
             isError: true,
           );
         }
@@ -206,7 +252,7 @@ class _SetorSampahPageState extends State<SetorSampahPage> {
   void _showSumberFotoSheet() {
     showModalBottomSheet(
       context: context,
-      backgroundColor: Colors.white,
+      backgroundColor: AppColors.surfaceWhite,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
@@ -322,7 +368,7 @@ class _SetorSampahPageState extends State<SetorSampahPage> {
     showDialog(
       context: context,
       builder: (ctx) => Dialog(
-        backgroundColor: Colors.black,
+        backgroundColor: AppColors.overlayDark,
         insetPadding: const EdgeInsets.all(12),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         child: Stack(
@@ -337,9 +383,9 @@ class _SetorSampahPageState extends State<SetorSampahPage> {
             Padding(
               padding: const EdgeInsets.all(10),
               child: CircleAvatar(
-                backgroundColor: Colors.black54,
+                backgroundColor: AppColors.overlayScrim,
                 child: IconButton(
-                  icon: const Icon(Icons.close, color: Colors.white),
+                  icon: const Icon(Icons.close, color: AppColors.surfaceWhite),
                   onPressed: () => Navigator.pop(ctx),
                 ),
               ),
@@ -357,10 +403,7 @@ class _SetorSampahPageState extends State<SetorSampahPage> {
     }
 
     if (_isMelebihiBatas) {
-      _showSnackBar(
-        'Total melebihi batas maksimal $_batasTotalSetoran',
-        isError: true,
-      );
+      _showSnackBar(_daftarPesanMelebihiBatas.first, isError: true);
       return;
     }
 
@@ -368,6 +411,51 @@ class _SetorSampahPageState extends State<SetorSampahPage> {
       _showSnackBar('Sesi berakhir, silakan login ulang', isError: true);
       return;
     }
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: AppColors.surfaceWhite,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: const Text(
+          'Kirim Setoran?',
+          style: TextStyle(color: AppColors.text),
+        ),
+        content: Text(
+          'Anda akan mengirim ${_items.length} jenis sampah '
+          'dengan estimasi pendapatan ${Formatters.rupiah(_totalPendapatan)}.\n\n'
+          'Pastikan data sudah benar. Setoran tidak dapat dibatalkan setelah dikirim.',
+          style: const TextStyle(
+            fontSize: 13,
+            height: 1.45,
+            color: AppColors.subtitle,
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text(
+              'Batal',
+              style: TextStyle(color: AppColors.subtitle),
+            ),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.primary,
+              foregroundColor: AppColors.surfaceWhite,
+              elevation: 0,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(10),
+              ),
+            ),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Ya, Kirim'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true || !mounted) return;
 
     setState(() => _isSubmitting = true);
     try {
@@ -378,7 +466,6 @@ class _SetorSampahPageState extends State<SetorSampahPage> {
       );
       if (!mounted) return;
 
-      // ✅ FIX: simpan saldo terbaru dari response agar parent langsung update
       await _persistSaldoFromResponse(responseData);
 
       _showSnackBar('Setoran sampah berhasil dikirim', isError: false);
@@ -391,9 +478,6 @@ class _SetorSampahPageState extends State<SetorSampahPage> {
     }
   }
 
-  /// Coba ekstrak saldo terbaru dari response backend dan simpan ke prefs.
-  /// Mendukung struktur: { saldo }, { data: { saldo } },
-  /// { data: { user: { profil: { saldo } } } }, { data: { warga: { saldo } } }
   Future<void> _persistSaldoFromResponse(Map<String, dynamic>? response) async {
     if (response == null) return;
     try {
@@ -432,21 +516,35 @@ class _SetorSampahPageState extends State<SetorSampahPage> {
       if (raw == null) continue;
       if (raw is num) return raw.toDouble();
       if (raw is String) {
-        String s = raw.trim().replaceAll('Rp', '').replaceAll(' ', '');
-        if (s.isEmpty) continue;
-        if (s.contains('.') && s.contains(',')) {
-          s = s.replaceAll('.', '').replaceAll(',', '.');
-        } else if (s.contains('.')) {
-          final parts = s.split('.');
-          if (parts.last.length == 3) s = s.replaceAll('.', '');
-        } else if (s.contains(',')) {
-          s = s.replaceAll(',', '.');
-        }
-        final parsed = double.tryParse(s);
+        final parsed = _parseSaldoString(raw);
         if (parsed != null) return parsed;
       }
     }
     return null;
+  }
+
+  double? _parseSaldoString(String raw) {
+    String s = raw.trim().replaceAll('Rp', '').replaceAll(' ', '');
+    if (s.isEmpty) return null;
+
+    final hasDot = s.contains('.');
+    final hasComma = s.contains(',');
+
+    if (hasDot && hasComma) {
+      s = s.replaceAll('.', '').replaceAll(',', '.');
+    } else if (hasDot) {
+      final parts = s.split('.');
+      if (parts.length > 2 ||
+          (parts.length == 2 &&
+              parts.last.length == 3 &&
+              parts.first.length <= 3)) {
+        s = s.replaceAll('.', '');
+      }
+    } else if (hasComma) {
+      s = s.replaceAll(',', '.');
+    }
+
+    return double.tryParse(s);
   }
 
   void _showSnackBar(String message, {required bool isError}) {
@@ -454,7 +552,10 @@ class _SetorSampahPageState extends State<SetorSampahPage> {
       ..hideCurrentSnackBar()
       ..showSnackBar(
         SnackBar(
-          content: Text(message),
+          content: Text(
+            message,
+            style: const TextStyle(color: AppColors.surfaceWhite),
+          ),
           backgroundColor: isError ? AppColors.danger : AppColors.primary,
           behavior: SnackBarBehavior.floating,
           shape:
@@ -526,7 +627,6 @@ class _SetorSampahPageState extends State<SetorSampahPage> {
                             ],
                           ),
                           const SizedBox(height: 14),
-
                           if (_items.isEmpty)
                             _EmptyItems(onTambah: _tambahSampah)
                           else ...[
@@ -540,7 +640,7 @@ class _SetorSampahPageState extends State<SetorSampahPage> {
                             const SizedBox(height: 4),
                             OutlinedButton.icon(
                               style: OutlinedButton.styleFrom(
-                                backgroundColor: Colors.white,
+                                backgroundColor: AppColors.surfaceWhite,
                                 foregroundColor: AppColors.primary,
                                 minimumSize: const Size.fromHeight(48),
                                 side: BorderSide(
@@ -569,7 +669,6 @@ class _SetorSampahPageState extends State<SetorSampahPage> {
                                   : _tambahSampah,
                             ),
                           ],
-
                           if (_categoryError != null) ...[
                             const SizedBox(height: 12),
                             _CategoryError(
@@ -578,7 +677,6 @@ class _SetorSampahPageState extends State<SetorSampahPage> {
                             ),
                           ],
                           const SizedBox(height: 22),
-
                           _FotoSetoranCard(
                             foto: _fotoSetoran,
                             ukuranLabel: _fotoSizeBytes != null
@@ -592,7 +690,6 @@ class _SetorSampahPageState extends State<SetorSampahPage> {
                             onPreviewFoto: _previewFotoFull,
                           ),
                           const SizedBox(height: 22),
-
                           _RingkasanSetoranCard(
                             totalSampah: _summaryTotalSampah,
                             totalPendapatan:
@@ -602,11 +699,10 @@ class _SetorSampahPageState extends State<SetorSampahPage> {
                       ),
               ),
             ),
-
             Container(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
               decoration: const BoxDecoration(
-                color: Colors.white,
+                color: AppColors.surfaceWhite,
                 border: Border(
                   top: BorderSide(color: AppColors.border),
                 ),
@@ -618,7 +714,7 @@ class _SetorSampahPageState extends State<SetorSampahPage> {
                     Padding(
                       padding: const EdgeInsets.only(bottom: 8),
                       child: Text(
-                        'Total sampah melebihi batas maksimal ($_batasTotalSetoran). Silakan kurangi.',
+                        '${_daftarPesanMelebihiBatas.join('\n')}. Silakan kurangi.',
                         style: const TextStyle(
                           color: AppColors.danger,
                           fontSize: 12,
@@ -632,6 +728,9 @@ class _SetorSampahPageState extends State<SetorSampahPage> {
                       backgroundColor: (_items.isEmpty || _isMelebihiBatas)
                           ? AppColors.neutralLight
                           : AppColors.primary,
+                      foregroundColor: (_items.isEmpty || _isMelebihiBatas)
+                          ? AppColors.hint
+                          : AppColors.surfaceWhite,
                       minimumSize: const Size.fromHeight(52),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(14),
@@ -649,7 +748,7 @@ class _SetorSampahPageState extends State<SetorSampahPage> {
                             width: 24,
                             height: 24,
                             child: CircularProgressIndicator(
-                              color: Colors.white,
+                              color: AppColors.surfaceWhite,
                               strokeWidth: 2.5,
                             ),
                           )
@@ -663,7 +762,7 @@ class _SetorSampahPageState extends State<SetorSampahPage> {
                                   fontWeight: FontWeight.w600,
                                   color: (_items.isEmpty || _isMelebihiBatas)
                                       ? AppColors.hint
-                                      : Colors.white,
+                                      : AppColors.surfaceWhite,
                                 ),
                               ),
                               const SizedBox(width: 8),
@@ -672,7 +771,7 @@ class _SetorSampahPageState extends State<SetorSampahPage> {
                                 size: 20,
                                 color: (_items.isEmpty || _isMelebihiBatas)
                                     ? AppColors.hint
-                                    : Colors.white,
+                                    : AppColors.surfaceWhite,
                               ),
                             ],
                           ),
@@ -686,10 +785,6 @@ class _SetorSampahPageState extends State<SetorSampahPage> {
     );
   }
 }
-
-// ======================================================
-// WIDGET PENDUKUNG (TIDAK BERUBAH)
-// ======================================================
 
 class _FotoSetoranCard extends StatelessWidget {
   final File? foto;
@@ -770,7 +865,7 @@ class _FotoSetoranCard extends StatelessWidget {
                 padding:
                     const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
                 decoration: BoxDecoration(
-                  color: Colors.white,
+                  color: AppColors.surfaceWhite,
                   borderRadius: BorderRadius.circular(16),
                 ),
                 child: Row(
@@ -823,7 +918,7 @@ class _FotoSetoranCard extends StatelessWidget {
         else
           Container(
             decoration: BoxDecoration(
-              color: Colors.white,
+              color: AppColors.surfaceWhite,
               borderRadius: BorderRadius.circular(16),
               border: Border.all(color: AppColors.border),
             ),
@@ -870,21 +965,21 @@ class _FotoSetoranCard extends StatelessWidget {
                           padding: const EdgeInsets.symmetric(
                               horizontal: 10, vertical: 5),
                           decoration: BoxDecoration(
-                            color: Colors.black.withOpacity(0.6),
+                            color: AppColors.overlayScrimSoft,
                             borderRadius: BorderRadius.circular(20),
                           ),
                           child: const Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               Icon(Icons.zoom_in_rounded,
-                                  size: 14, color: Colors.white),
+                                  size: 14, color: AppColors.surfaceWhite),
                               SizedBox(width: 4),
                               Text(
                                 'Perbesar',
                                 style: TextStyle(
                                   fontSize: 11,
                                   fontWeight: FontWeight.w600,
-                                  color: Colors.white,
+                                  color: AppColors.surfaceWhite,
                                 ),
                               ),
                             ],
@@ -953,7 +1048,7 @@ class _PhotoOverlayButton extends StatelessWidget {
     return Material(
       color: isDanger
           ? AppColors.danger.withOpacity(0.92)
-          : Colors.black.withOpacity(0.65),
+          : AppColors.overlayScrim,
       borderRadius: BorderRadius.circular(20),
       child: InkWell(
         onTap: onTap,
@@ -963,14 +1058,14 @@ class _PhotoOverlayButton extends StatelessWidget {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(icon, size: 15, color: Colors.white),
+              Icon(icon, size: 15, color: AppColors.surfaceWhite),
               const SizedBox(width: 4),
               Text(
                 label,
                 style: const TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w600,
-                  color: Colors.white,
+                  color: AppColors.surfaceWhite,
                 ),
               ),
             ],
@@ -995,7 +1090,7 @@ class _RingkasanSetoranCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.surfaceWhite,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: AppColors.border),
       ),
@@ -1083,7 +1178,7 @@ class _EmptyItems extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.surfaceWhite,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: AppColors.border),
       ),
@@ -1193,7 +1288,11 @@ class _CategoryError extends StatelessWidget {
             onPressed: onRetry,
             child: const Text(
               'Coba lagi',
-              style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.bold,
+                color: AppColors.danger,
+              ),
             ),
           ),
         ],
@@ -1246,5 +1345,7 @@ class _DashedRectPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _DashedRectPainter oldDelegate) =>
-      oldDelegate.color != color;
+      oldDelegate.color != color ||
+      oldDelegate.strokeWidth != strokeWidth ||
+      oldDelegate.radius != radius;
 }

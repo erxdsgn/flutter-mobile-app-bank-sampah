@@ -10,7 +10,9 @@ android {
     compileSdk = 37
     ndkVersion = flutter.ndkVersion
 
+    // [FIX] Gabungkan semua konfigurasi compileOptions di sini
     compileOptions {
+        isCoreLibraryDesugaringEnabled = true 
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
@@ -47,4 +49,9 @@ kotlin {
 
 flutter {
     source = "../.."
+}
+
+dependencies {
+    // [FIX] Dependency untuk core library desugaring
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
 }

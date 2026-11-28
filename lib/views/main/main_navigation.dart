@@ -71,9 +71,18 @@ class _MainNavigationState extends State<MainNavigation> {
         onOpenRiwayat: () => _goToTab(_tabRiwayat),
         onOpenProfile: () => _goToTab(_tabProfile),
       ),
-      ProductPage(tokenWarga: widget.tokenWarga),
-      HistoryPage(key: _historyKey, token: widget.tokenWarga),
-      const ProfilePage(),
+      ProductPage(
+        tokenWarga: widget.tokenWarga,
+        onBackToHome: () => _goToTab(_tabBeranda),
+      ),
+      HistoryPage(
+        key: _historyKey,
+        token: widget.tokenWarga,
+        onBackToHome: () => _goToTab(_tabBeranda),
+      ),
+      ProfilePage(
+        onBackToHome: () => _goToTab(_tabBeranda),
+      ),
     ];
   }
 
@@ -96,13 +105,23 @@ class _MainNavigationState extends State<MainNavigation> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: AppColors.surfaceGrey,
-      body: IndexedStack(index: _currentIndex, children: _pages),
-      bottomNavigationBar: BottomNavBar(
-        items: _items,
-        currentIndex: _currentIndex,
-        onTap: _goToTab,
+    final isAtBeranda = _currentIndex == _tabBeranda;
+
+    return PopScope(
+      canPop: isAtBeranda,
+      onPopInvokedWithResult: (didPop, result) {
+        if (!didPop && !isAtBeranda) {
+          _goToTab(_tabBeranda);
+        }
+      },
+      child: Scaffold(
+        backgroundColor: AppColors.surfaceGrey,
+        body: IndexedStack(index: _currentIndex, children: _pages),
+        bottomNavigationBar: BottomNavBar(
+          items: _items,
+          currentIndex: _currentIndex,
+          onTap: _goToTab,
+        ),
       ),
     );
   }

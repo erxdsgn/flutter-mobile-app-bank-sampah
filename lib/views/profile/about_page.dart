@@ -1,102 +1,36 @@
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:url_launcher/url_launcher.dart';
+
 import '../../../../core/app_colors.dart';
 import '../../../../widgets/primary_app_bar.dart';
 import '../../../../widgets/skeleton_box.dart';
-import '../../models/about_model.dart';
-import '../profile/about-detail_page.dart';
+
+class _FaqItem {
+  final String question;
+  final String answer;
+
+  const _FaqItem({
+    required this.question,
+    required this.answer,
+  });
+}
+
+class _FaqCategory {
+  final String title;
+  final IconData icon;
+  final List<_FaqItem> items;
+
+  const _FaqCategory({
+    required this.title,
+    required this.icon,
+    required this.items,
+  });
+}
 
 class AboutPage extends StatefulWidget {
   const AboutPage({super.key});
-
-  static List<FaqCategory> faqData = [
-    FaqCategory(
-      title: "Bank Sampah",
-      items: [
-        FaqItem(
-          question: "Apa itu Bank Sampah Sahadat Ibu?",
-          answer:
-              "Bank Sampah Sahadat Ibu adalah platform digital yang membantu Anda mengelola sampah rumah tangga menjadi rupiah. Kami mengedukasi masyarakat untuk memilah sampah dan menabungnya, sehingga lingkungan menjadi bersih sekaligus menambah penghasilan.",
-          relatedArticle: "Mengenal Bank Sampah Sahadat Ibu",
-        ),
-        FaqItem(
-          question: "Bagimana cara setor sampah?",
-          answer:
-              "1. Pilah sampah Anda (plastik, kertas, kaleng) dari sampah organik.\n2. Pastikan sampah dalam keadaan bersih dan kering.\n3. Bawa sampah ke lokasi Bank Sampah Sahabat Ibu.\n4. Admin Bank Sampah akan menimbang dan menginput data setoran Anda ke sistem.\n5. Saldo akan otomatis masuk ke akun aplikasi Anda.\n6. Noted: Perhatikan Jadwal Setoran setiap kelompok ( Kelompok A atau B)",
-        ),
-        FaqItem(
-          question: "Bagaimana cara menjadi nasabah?",
-          answer:
-              "Cukup daftar melalui aplikasi ini dengan mengisi data diri yang valid. Setelah melakukan registrasi dan akun terverifikasi oleh admin, Anda sudah resmi menjadi nasabah dan bisa mulai menyetor sampah.",
-        ),
-        FaqItem(
-          question: "Bagaimana proses pencairan saldo?",
-          answer:
-              "Pencairan saldo dapat dilakukan setiap satu tahun sekali pada saat bulan Ramadhan. Saldo minimal yang dapat dicairkan adalah Rp 10.000. Proses transfer akan diproses oleh admin maksimal 2x24 jam kerja ke rekening bank atau e-wallet yang terdaftar.",
-        ),
-        FaqItem(
-          question: "Layanan apa saja yang disediakan Bank Sampah Sahabat Ibu?",
-          answer:
-              "Kami menyediakan layanan:\n1. Penimbangan dan setoran sampah.\n2. Pengolahan produk daur ulang dan siap jual seperti tas dari tutup botol, kotak tisu, dll. semua produk bisa dilihat di halaman produk daur ulang.\n3. Edukasi pengelolaan sampah (kompos, kerajinan, dll).\n4. Menghadirkan Event menarik bank sampah paling lama 3 bulan sekali.\n5. Tabungan Bank Sampah.",
-        ),
-      ],
-    ),
-    FaqCategory(
-      title: "Akun Nasabah",
-      items: [
-        FaqItem(
-          question: "Bagaimana cara mendaftar akun?",
-          answer:
-              "Unduh aplikasi, pilih menu 'Daftar', lalu isi data diri seperti Nama, NIK, WhatsApp, Email, Anggota Keluarga, Password, Alamat serta Anggota Kelompok. Setelah registrasi berhasil, Anda bisa langsung login dan melengkapi profil Anda.",
-        ),
-        FaqItem(
-          question: "Apa saja syarat menjadi nasabah?",
-          answer:
-              "Syarat menjadi nasabah:\n1. Warga Negara Indonesia (memiliki KTP/NIK).\n2. Berdomisili di area jangkauan layanan Bank Sampah Sahadat Ibu.\n3. Memiliki nomor WhatsApp dan email aktif.\n4. Menyetujui syarat dan ketentuan yang berlaku.",
-        ),
-        FaqItem(
-          question: "Data apa saja yang harus diinputkan?",
-          answer:
-              "Saat mendaftar, Anda wajib mengisi:\n- Nama Lengkap (sesuai KTP)\n- NIK (Nomor Induk Kependudukan)\n- Nomor WhatsApp aktif\n- Alamat lengkap (domisili)\n- Email aktif\n- Password yang aman\n- Jumlah anggota keluarga.\n- Selanjutnya data yang perlu dilengkapi setelah nasabah berhasil login adalah, E-Wallet/Rekening aktif, Jenis kelompok (A atau B)",
-        ),
-        FaqItem(
-          question: "Apa yang boleh dan tidak boleh dilakukan nasabah?",
-          answer:
-              "Yang BOLEH: Memilah sampah dengan benar, menyetor sampah sesuai jadwal, dan menjaga kebersihan lingkungan.\n\nYang TIDAK BOLEH: Menyetor sampah medis/B3 (baterai, masker, popok), menyetor sampah basah/organik, memalsukan data profil, atau memindahtangankan akun ke orang lain tanpa izin admin.",
-        ),
-        FaqItem(
-          question: "Bagaimana jika ada nasabah yang tidak aktif setor sampah?",
-          answer:
-              "Bagi nasabah yang tidak aktif atau jarang menyetorkan sampah dalam 3 - 6 Bulan, maka akan dianggap tidak aktif dan akun otomatis terhapus. Dan jika ingin mengaktifkan kembali, nasabah disarankan untuk mendaftar ulang sebagai nasabah baru.",
-        ),
-        FaqItem(
-          question: "Bagaimana jika nasabah lupa password?",
-          answer:
-              "Klik tombol 'Lupa Password' di halaman Login. Masukkan email yang terdaftar. Anda akan menerima kode OTP atau tautan untuk mengatur ulang password baru.\n Jika hanya ingin mengganti password (masih ingat) nasabah bisa langsung mengunjungi menu profile lalu menu Password setelah itu nasabah bisa melakukan perubahan password ",
-        ),
-      ],
-    ),
-    FaqCategory(
-      title: "Keamanan Akun",
-      items: [
-        FaqItem(
-          question: "Apakah data saya aman?",
-          answer:
-              "Ya, sangat aman. Data pribadi Anda (NIK, alamat, nomor HP, dll) dienkripsi dan disimpan di server yang aman. Kami berkomitmen untuk tidak menyalahgunakan data Anda sesuai dengan Undang-Undang Perlindungan Data Pribadi (UU PDP).",
-        ),
-        FaqItem(
-          question: "Bagaimana jika akun saya diretas?",
-          answer:
-              "Segera hubungi admin melalui menu 'Bantuan' di aplikasi. Kami akan membekukan akun sementara untuk mencegah kerugian lebih lanjut, lalu memandu Anda untuk memulihkan akun dengan verifikasi data diri.",
-        ),
-        FaqItem(
-          question: "Apakah data saldo saya bisa dimanipulasi?",
-          answer:
-              "Tidak. Semua transaksi setoran dan pencairan saldo dicatat secara sistem oleh petugas dan admin. Riwayat transaksi di aplikasi Anda bersifat real-time dan sesuai dengan catatan server kami.",
-        ),
-      ],
-    ),
-  ];
 
   @override
   State<AboutPage> createState() => _AboutPageState();
@@ -104,13 +38,117 @@ class AboutPage extends StatefulWidget {
 
 class _AboutPageState extends State<AboutPage> {
   final TextEditingController _searchController = TextEditingController();
+  final FocusNode _searchFocusNode = FocusNode();
   bool _isLoading = true;
-  String _searchQuery = '';
+
+  final Set<String> _expandedQuestions = {'Tentang Gemi APP-0'};
+
+  // Ganti path logo dan nomor WhatsApp Admin di sini
+  static const String _logoAssetPath = 'assets/images/icon-app.png';
+  static const String _adminWhatsAppNumber = '6282141055879';
+
+  static const List<_FaqCategory> _faqData = [
+    _FaqCategory(
+      title: "Tentang Gemi APP",
+      icon: FluentIcons.leaf_two_24_regular,
+      items: [
+        _FaqItem(
+          question: "Apa itu Gemi APP?",
+          answer:
+              "Gemi adalah platform digital pengelolaan sampah rumah tangga yang membantu masyarakat memilah, menyetor, dan menabung sampah terpilah menjadi saldo bernilai ekonomi demi lingkungan yang lebih bersih.",
+        ),
+        _FaqItem(
+          question: "Kapan jadwal operasional penimbangan sampah?",
+          answer:
+              "Jadwal operasional penimbangan dan pengumpulan sampah mengikuti jadwal resmi yang tertera pada fitur Penjadwalan di dalam aplikasi. Pastikan Anda memeriksa jadwal sesuai kelompok domisili Anda.",
+        ),
+        _FaqItem(
+          question: "Jenis sampah apa saja yang diterima?",
+          answer:
+              "Kami menerima sampah anorganik terpilah dalam kondisi bersih dan kering:\n"
+              "• Plastik (botol PET, gelas plastik, jerigen, ember).\n"
+              "• Kertas & Kardus (kardus bekas, kertas HVS, koran, majalah).\n"
+              "• Logam (kaleng minuman, besi, aluminium, tembaga).\n"
+              "• Botol kaca bersih & minyak jelantah (kemasan tertutup).",
+        ),
+        _FaqItem(
+          question: "Layanan apa saja yang disediakan Gemi APP?",
+          answer:
+              "1. Penimbangan dan pencatatan setoran sampah secara digital.\n"
+              "2. Tabungan saldo hasil setoran sampah yang transparan.\n"
+              "3. Pengolahan produk daur ulang bernilai jual.\n"
+              "4. Edukasi pemilahan sampah rumah tangga dan kegiatan lingkungan berkala.",
+        ),
+      ],
+    ),
+    _FaqCategory(
+      title: "Setor & Pencairan Saldo",
+      icon: FluentIcons.wallet_credit_card_24_regular,
+      items: [
+        _FaqItem(
+          question: "Bagaimana cara menyetor sampah?",
+          answer:
+              "1. Pilah sampah anorganik dari sampah organik/basah.\n"
+              "2. Pastikan sampah dalam keadaan bersih dan kering.\n"
+              "3. Cek jadwal setoran kelompok Anda melalui fitur Penjadwalan di aplikasi.\n"
+              "4. Bawa sampah ke titik kumpul/lokasi penimbangan Bank Sampah Sahabat Ibu.\n"
+              "5. Petugas akan menimbang dan menginput berat sampah sehingga saldo otomatis masuk ke akun Anda.",
+        ),
+        _FaqItem(
+          question: "Bagaimana proses pencairan saldo tabungan?",
+          answer:
+              "Pencairan saldo tabungan dilakukan satu kali dalam setahun oleh pihak Bank Sampah Sahabat Ibu sesuai periode pencairan yang telah ditentukan. Saldo yang dicairkan disesuaikan dengan total akumulasi tabungan sampah Anda pada akun.",
+        ),
+        _FaqItem(
+          question: "Sampah apa saja yang tidak boleh disetor?",
+          answer:
+              "Nasabah dilarang menyetorkan sampah organik/basah (sisa makanan), sampah medis, popok sekali pakai, tisu bekas, serta limbah B3 (baterai bekas, lampu neon, pecahan kaca tajam tidak terbungkus).",
+        ),
+      ],
+    ),
+    _FaqCategory(
+      title: "Akun & Kelompok Nasabah",
+      icon: FluentIcons.person_24_regular,
+      items: [
+        _FaqItem(
+          question: "Bagaimana aturan pemilihan kelompok nasabah?",
+          answer:
+              "Pemilihan kelompok nasabah ditentukan berdasarkan alamat domisili tempat tinggal Anda, yaitu kelompok Perumahan atau Luar Perumahan. Pemilihan kelompok ini digunakan untuk menyesuaikan jadwal penimbangan dan pengangkutan sampah.",
+        ),
+        _FaqItem(
+          question: "Bagaimana cara menjadi nasabah?",
+          answer:
+              "Daftar langsung melalui menu Registrasi di aplikasi dengan mengisi nama lengkap, username, email aktif, nomor WhatsApp, alamat domisili, serta memilih kelompok sesuai tempat tinggal Anda.",
+        ),
+        _FaqItem(
+          question: "Bagaimana cara memperbarui data profil atau password?",
+          answer:
+              "Masuk ke menu Profil, lalu pilih 'Informasi Pribadi' untuk mengubah data diri atau 'Ubah Password' untuk memperbarui kata sandi akun Anda.",
+        ),
+      ],
+    ),
+    _FaqCategory(
+      title: "Keamanan Akun",
+      icon: FluentIcons.shield_checkmark_24_regular,
+      items: [
+        _FaqItem(
+          question: "Apakah data pribadi saya aman?",
+          answer:
+              "Ya, seluruh data pribadi dan riwayat transaksi Anda disimpan secara aman pada sistem kami dan hanya digunakan untuk keperluan operasional layanan Gemi APP.",
+        ),
+        _FaqItem(
+          question: "Apakah catatan saldo bisa berubah tanpa transaksi?",
+          answer:
+              "Tidak. Setiap penambahan saldo dari penimbangan maupun pencairan tahunan tercatat secara otomatis dan transparan di riwayat transaksi aplikasi Anda.",
+        ),
+      ],
+    ),
+  ];
 
   @override
   void initState() {
     super.initState();
-    Future.delayed(const Duration(milliseconds: 350), () {
+    Future.delayed(const Duration(milliseconds: 300), () {
       if (!mounted) return;
       setState(() => _isLoading = false);
     });
@@ -119,186 +157,613 @@ class _AboutPageState extends State<AboutPage> {
   @override
   void dispose() {
     _searchController.dispose();
+    _searchFocusNode.dispose();
     super.dispose();
   }
 
-  List<FaqCategory> get _filteredFaqData {
-    if (_searchQuery.trim().isEmpty) return AboutPage.faqData;
-    final query = _searchQuery.toLowerCase();
+  List<_FaqCategory> _getFilteredFaqData(String searchQuery) {
+    if (searchQuery.trim().isEmpty) return _faqData;
+    final query = searchQuery.toLowerCase();
 
-    return AboutPage.faqData
+    return _faqData
         .map((category) {
           final matchedItems = category.items.where((item) {
             return item.question.toLowerCase().contains(query) ||
                 item.answer.toLowerCase().contains(query);
           }).toList();
 
-          return FaqCategory(title: category.title, items: matchedItems);
+          return _FaqCategory(
+            title: category.title,
+            icon: category.icon,
+            items: matchedItems,
+          );
         })
         .where((category) => category.items.isNotEmpty)
         .toList();
   }
 
+  void _toggleQuestion(String key) {
+    setState(() {
+      if (_expandedQuestions.contains(key)) {
+        _expandedQuestions.remove(key);
+      } else {
+        _expandedQuestions.add(key);
+      }
+    });
+  }
+
+  Future<void> _contactAdminWhatsApp() async {
+    const message =
+        "Halo Admin Bank Sampah Sahabat Ibu, saya ingin bertanya terkait layanan aplikasi.";
+    final uri = Uri.parse(
+      "https://wa.me/$_adminWhatsAppNumber?text=${Uri.encodeComponent(message)}",
+    );
+
+    try {
+      final launched = await launchUrl(
+        uri,
+        mode: LaunchMode.externalApplication,
+      );
+      if (!launched && mounted) {
+        _copyAdminFallback();
+      }
+    } catch (_) {
+      if (mounted) _copyAdminFallback();
+    }
+  }
+
+  void _copyAdminFallback() {
+    Clipboard.setData(const ClipboardData(text: "+$_adminWhatsAppNumber"));
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text("Nomor WhatsApp Admin disalin ke clipboard"),
+        backgroundColor: AppColors.primary,
+      ),
+    );
+  }
+
+  Widget _buildBrandHeaderCard() {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.border.withValues(alpha: 0.55)),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.03),
+            blurRadius: 12,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          Container(
+            width: 54,
+            height: 54,
+            padding: const EdgeInsets.all(6),
+            decoration: BoxDecoration(
+              color: AppColors.primary.withValues(alpha: 0.08),
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(10),
+              child: Image.asset(
+                _logoAssetPath,
+                fit: BoxFit.contain,
+                errorBuilder: (context, error, stackTrace) {
+                  return const Icon(
+                    FluentIcons.image_24_regular,
+                    color: AppColors.primary,
+                    size: 26,
+                  );
+                },
+              ),
+            ),
+          ),
+          const SizedBox(width: 14),
+          const Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  " Gemi APP",
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.bold,
+                    color: AppColors.textDark,
+                  ),
+                ),
+                SizedBox(height: 4),
+                Text(
+                  "Kelola sampah rumah tangga terpilah menjadi tabungan bernilai ekonomi untuk lingkungan yang bersih.",
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    color: AppColors.muted,
+                    height: 1.45,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSearchBar() {
+    return ValueListenableBuilder<TextEditingValue>(
+      valueListenable: _searchController,
+      builder: (context, value, _) {
+        return TextField(
+          controller: _searchController,
+          focusNode: _searchFocusNode,
+          textInputAction: TextInputAction.search,
+          style: const TextStyle(
+            fontSize: 13.5,
+            color: AppColors.textDark,
+          ),
+          decoration: InputDecoration(
+            hintText: "Cari pertanyaan...",
+            hintStyle: const TextStyle(
+              color: AppColors.muted,
+              fontSize: 13.5,
+            ),
+            isDense: true,
+            prefixIcon: const Icon(
+              FluentIcons.search_24_regular,
+              color: AppColors.muted,
+              size: 20,
+            ),
+            suffixIcon: value.text.isNotEmpty
+                ? IconButton(
+                    icon: const Icon(
+                      FluentIcons.dismiss_circle_24_filled,
+                      color: AppColors.muted,
+                      size: 18,
+                    ),
+                    onPressed: () {
+                      _searchController.clear();
+                    },
+                  )
+                : null,
+            filled: true,
+            fillColor: Colors.white,
+            contentPadding: const EdgeInsets.symmetric(
+              vertical: 13,
+              horizontal: 14,
+            ),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(12),
+              borderSide: BorderSide(
+                color: AppColors.border.withValues(alpha: 0.6),
+              ),
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(12),
+              borderSide: const BorderSide(
+                color: AppColors.primary,
+                width: 1.5,
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildQuestionAccordion({
+    required String itemKey,
+    required _FaqItem item,
+    required bool isSearching,
+    required bool isLast,
+  }) {
+    final isExpanded = _expandedQuestions.contains(itemKey) || isSearching;
+
+    return Container(
+      decoration: BoxDecoration(
+        color: isExpanded
+            ? AppColors.primary.withValues(alpha: 0.03)
+            : Colors.white,
+        border: isLast
+            ? null
+            : Border(
+                bottom: BorderSide(
+                  color: AppColors.border.withValues(alpha: 0.4),
+                  width: 1,
+                ),
+              ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Material(
+            color: Colors.transparent,
+            child: InkWell(
+              onTap: () => _toggleQuestion(itemKey),
+              splashColor: AppColors.primary.withValues(alpha: 0.08),
+              highlightColor: AppColors.primary.withValues(alpha: 0.04),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 14,
+                ),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: Text(
+                        item.question,
+                        style: TextStyle(
+                          fontSize: 13.5,
+                          fontWeight:
+                              isExpanded ? FontWeight.w600 : FontWeight.w500,
+                          color: isExpanded
+                              ? AppColors.primary
+                              : AppColors.textDark,
+                          height: 1.35,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    AnimatedRotation(
+                      turns: isExpanded ? 0.5 : 0.0,
+                      duration: const Duration(milliseconds: 200),
+                      child: Icon(
+                        FluentIcons.chevron_down_16_regular,
+                        size: 16,
+                        color: isExpanded ? AppColors.primary : AppColors.muted,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          AnimatedCrossFade(
+            firstChild: const SizedBox(width: double.infinity, height: 0),
+            secondChild: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+              child: Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: AppColors.surfaceGrey,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Text(
+                  item.answer,
+                  style: const TextStyle(
+                    fontSize: 13,
+                    color: AppColors.textDark,
+                    height: 1.55,
+                  ),
+                ),
+              ),
+            ),
+            crossFadeState: isExpanded
+                ? CrossFadeState.showSecond
+                : CrossFadeState.showFirst,
+            duration: const Duration(milliseconds: 200),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // Kartu "Masih butuh bantuan?" di bagian paling bawah
+  Widget _buildNeedHelpCard() {
+    return Container(
+      margin: const EdgeInsets.only(top: 6),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: AppColors.primary.withValues(alpha: 0.25),
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.02),
+            blurRadius: 10,
+            offset: const Offset(0, 3),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(9),
+                decoration: BoxDecoration(
+                  color: AppColors.primary.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: const Icon(
+                  FluentIcons.headset_24_regular,
+                  color: AppColors.primary,
+                  size: 20,
+                ),
+              ),
+              const SizedBox(width: 12),
+              const Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      "Masih butuh bantuan?",
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.bold,
+                        color: AppColors.textDark,
+                      ),
+                    ),
+                    SizedBox(height: 2),
+                    Text(
+                      "Hubungi pengurus Bank Sampah Sahabat Ibu jika pertanyaanmu belum terjawab.",
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: AppColors.muted,
+                        height: 1.4,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          SizedBox(
+            width: double.infinity,
+            child: ElevatedButton.icon(
+              onPressed: _contactAdminWhatsApp,
+              icon: const Icon(
+                FluentIcons.chat_24_regular,
+                size: 18,
+                color: Colors.white,
+              ),
+              label: const Text(
+                "Hubungi Admin via WhatsApp",
+                style: TextStyle(
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w600,
+                  color: Colors.white,
+                ),
+              ),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.primary,
+                elevation: 0,
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final categories = _filteredFaqData;
-
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: AppColors.surfaceGrey,
       appBar: const PrimaryAppBar(title: "Tentang Kami"),
       body: _isLoading
           ? _buildSkeleton()
-          : Column(
-              children: [
-                const SizedBox(height: 16),
-
-                // search bar
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFEEF6F1),
-                      borderRadius: BorderRadius.circular(10),
+          : SafeArea(
+              child: Column(
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+                    child: Column(
+                      children: [
+                        _buildBrandHeaderCard(),
+                        _buildSearchBar(),
+                      ],
                     ),
-                    child: TextField(
-                      controller: _searchController,
-                      onChanged: (value) => setState(() => _searchQuery = value),
-                      decoration: InputDecoration(
-                        hintText: "Cari pertanyaanmu",
-                        hintStyle: const TextStyle(color: AppColors.muted, fontSize: 14),
-                        border: InputBorder.none,
-                        icon: const Icon(
-                          FluentIcons.search_24_regular,
-                          color: AppColors.muted,
-                          size: 20,
-                        ),
-                        suffixIcon: _searchQuery.isNotEmpty
-                            ? IconButton(
-                                icon: const Icon(
-                                  FluentIcons.dismiss_circle_24_regular,
-                                  color: AppColors.muted,
-                                  size: 18,
+                  ),
+
+                  // 2. Daftar FAQ + Kartu "Masih butuh bantuan?" di paling bawah
+                  Expanded(
+                    child: ValueListenableBuilder<TextEditingValue>(
+                      valueListenable: _searchController,
+                      builder: (context, textValue, _) {
+                        final searchQuery = textValue.text;
+                        final isSearching = searchQuery.trim().isNotEmpty;
+                        final categories = _getFilteredFaqData(searchQuery);
+                        final totalTopics = categories.fold<int>(
+                          0,
+                          (sum, c) => sum + c.items.length,
+                        );
+
+                        return ListView(
+                          padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+                          children: [
+                            // Header Seksi FAQ
+                            Row(
+                              children: [
+                                const Icon(
+                                  FluentIcons.chat_help_20_regular,
+                                  size: 16,
+                                  color: AppColors.primary,
                                 ),
-                                onPressed: () {
-                                  _searchController.clear();
-                                  setState(() => _searchQuery = '');
-                                },
+                                const SizedBox(width: 6),
+                                const Text(
+                                  "Pusat Bantuan (FAQ)",
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w600,
+                                    color: AppColors.textDark,
+                                  ),
+                                ),
+                                const Spacer(),
+                                Text(
+                                  "$totalTopics topik",
+                                  style: const TextStyle(
+                                    fontSize: 12,
+                                    color: AppColors.muted,
+                                  ),
+                                ),
+                              ],
+                            ),
+
+                            const SizedBox(height: 12),
+
+                            if (categories.isEmpty)
+                              Padding(
+                                padding:
+                                    const EdgeInsets.symmetric(vertical: 36),
+                                child: Column(
+                                  children: [
+                                    Icon(
+                                      FluentIcons.search_info_24_regular,
+                                      size: 42,
+                                      color: AppColors.muted
+                                          .withValues(alpha: 0.6),
+                                    ),
+                                    const SizedBox(height: 10),
+                                    const Text(
+                                      "Pertanyaan tidak ditemukan",
+                                      style: TextStyle(
+                                        color: AppColors.textDark,
+                                        fontWeight: FontWeight.w600,
+                                        fontSize: 14,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 4),
+                                    const Text(
+                                      "Coba kata kunci lain seperti jadwal, kelompok, atau saldo",
+                                      textAlign: TextAlign.center,
+                                      style: TextStyle(
+                                        color: AppColors.muted,
+                                        fontSize: 12.5,
+                                      ),
+                                    ),
+                                  ],
+                                ),
                               )
-                            : null,
-                      ),
-                    ),
-                  ),
-                ),
+                            else
+                              ...List.generate(categories.length, (catIdx) {
+                                final category = categories[catIdx];
 
-                const SizedBox(height: 16),
-
-                // breadcrumb
-                const Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 16),
-                  child: Row(
-                    children: [
-                      Text("FAQ", style: TextStyle(fontSize: 12, color: AppColors.muted)),
-                      SizedBox(width: 4),
-                      Icon(
-                        FluentIcons.chevron_right_16_regular,
-                        size: 14,
-                        color: AppColors.muted,
-                      ),
-                      SizedBox(width: 4),
-                      Text("Tentang Kami", style: TextStyle(fontSize: 12, color: AppColors.muted)),
-                    ],
-                  ),
-                ),
-
-                const SizedBox(height: 16),
-
-                // list faq
-                Expanded(
-                  child: categories.isEmpty
-                      ? const Center(
-                          child: Text(
-                            "Pertanyaan tidak ditemukan",
-                            style: TextStyle(color: AppColors.muted, fontSize: 14),
-                          ),
-                        )
-                      : ListView.builder(
-                          padding: const EdgeInsets.symmetric(horizontal: 16),
-                          itemCount: categories.length,
-                          itemBuilder: (context, index) {
-                            final category = categories[index];
-
-                            return Container(
-                              margin: const EdgeInsets.only(bottom: 10),
-                              decoration: BoxDecoration(
-                                color: Colors.white,
-                                border: Border.all(
-                                  color: AppColors.border.withValues(alpha: 0.5),
-                                ),
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                              child: Theme(
-                                data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
-                                child: ExpansionTile(
-                                  initiallyExpanded: _searchQuery.isNotEmpty,
-                                  iconColor: AppColors.primary,
-                                  collapsedIconColor: AppColors.muted,
-                                  leading: Container(
-                                    padding: const EdgeInsets.all(7),
-                                    decoration: BoxDecoration(
-                                      color: AppColors.primary,
-                                      borderRadius: BorderRadius.circular(8),
+                                return Container(
+                                  margin: const EdgeInsets.only(bottom: 12),
+                                  decoration: BoxDecoration(
+                                    color: Colors.white,
+                                    border: Border.all(
+                                      color: AppColors.border
+                                          .withValues(alpha: 0.55),
                                     ),
-                                    child: const Icon(
-                                      FluentIcons.text_bullet_list_ltr_24_regular,
-                                      color: Colors.white,
-                                      size: 18,
-                                    ),
+                                    borderRadius: BorderRadius.circular(14),
+                                    boxShadow: [
+                                      BoxShadow(
+                                        color: Colors.black
+                                            .withValues(alpha: 0.02),
+                                        blurRadius: 8,
+                                        offset: const Offset(0, 2),
+                                      ),
+                                    ],
                                   ),
-                                  title: Text(
-                                    category.title,
-                                    style: const TextStyle(
-                                      fontSize: 14,
-                                      fontWeight: FontWeight.w600,
-                                      color: AppColors.textDark,
-                                    ),
-                                  ),
-                                  children: category.items.map((faqItem) {
-                                    return Column(
-                                      children: [
-                                        const Divider(height: 1, color: Color(0xFFEEEEEE)),
-                                        ListTile(
-                                          title: Text(
-                                            faqItem.question,
-                                            style: const TextStyle(
-                                              fontSize: 13,
-                                              color: AppColors.textDark,
-                                            ),
+                                  child: ClipRRect(
+                                    borderRadius: BorderRadius.circular(13.5),
+                                    child: Theme(
+                                      data: Theme.of(context).copyWith(
+                                        dividerColor: Colors.transparent,
+                                        splashColor: AppColors.primary
+                                            .withValues(alpha: 0.06),
+                                        highlightColor: AppColors.primary
+                                            .withValues(alpha: 0.03),
+                                      ),
+                                      child: ExpansionTile(
+                                        key: PageStorageKey<String>(
+                                          '${category.title}_$isSearching',
+                                        ),
+                                        initiallyExpanded:
+                                            isSearching || catIdx == 0,
+                                        shape: const Border(),
+                                        collapsedShape: const Border(),
+                                        tilePadding: const EdgeInsets.symmetric(
+                                          horizontal: 14,
+                                          vertical: 4,
+                                        ),
+                                        iconColor: AppColors.primary,
+                                        collapsedIconColor: AppColors.muted,
+                                        trailing: const Icon(
+                                          FluentIcons.chevron_down_20_regular,
+                                          size: 18,
+                                        ),
+                                        leading: Container(
+                                          padding: const EdgeInsets.all(8),
+                                          decoration: BoxDecoration(
+                                            color: AppColors.primary
+                                                .withValues(alpha: 0.12),
+                                            borderRadius:
+                                                BorderRadius.circular(10),
                                           ),
-                                          trailing: const Icon(
-                                            FluentIcons.chevron_right_16_regular,
-                                            size: 16,
+                                          child: Icon(
+                                            category.icon,
+                                            color: AppColors.primary,
+                                            size: 20,
+                                          ),
+                                        ),
+                                        title: Text(
+                                          category.title,
+                                          style: const TextStyle(
+                                            fontSize: 14,
+                                            fontWeight: FontWeight.w600,
+                                            color: AppColors.textDark,
+                                          ),
+                                        ),
+                                        subtitle: Text(
+                                          "${category.items.length} pertanyaan",
+                                          style: const TextStyle(
+                                            fontSize: 11.5,
                                             color: AppColors.muted,
                                           ),
-                                          onTap: () {
-                                            Navigator.push(
-                                              context,
-                                              MaterialPageRoute(
-                                                builder: (context) => FaqDetailPage(faqItem: faqItem),
-                                              ),
-                                            );
-                                          },
                                         ),
-                                      ],
-                                    );
-                                  }).toList(),
-                                ),
-                              ),
-                            );
-                          },
-                        ),
-                ),
-              ],
+                                        children: [
+                                          Divider(
+                                            height: 1,
+                                            color: AppColors.border
+                                                .withValues(alpha: 0.45),
+                                          ),
+                                          ...List.generate(
+                                              category.items.length, (itemIdx) {
+                                            final item =
+                                                category.items[itemIdx];
+                                            final itemKey =
+                                                "${category.title}-$itemIdx";
+                                            return _buildQuestionAccordion(
+                                              itemKey: itemKey,
+                                              item: item,
+                                              isSearching: isSearching,
+                                              isLast: itemIdx ==
+                                                  category.items.length - 1,
+                                            );
+                                          }),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                );
+                              }),
+
+                            // Kartu "Masih butuh bantuan?" di paling bawah
+                            _buildNeedHelpCard(),
+                          ],
+                        );
+                      },
+                    ),
+                  ),
+                ],
+              ),
             ),
     );
   }
@@ -309,23 +774,46 @@ class _AboutPageState extends State<AboutPage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const SkeletonBox(width: double.infinity, height: 48, borderRadius: 10),
-          const SizedBox(height: 16),
-          const SkeletonBox(width: 140, height: 14),
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: AppColors.border.withValues(alpha: 0.5)),
+            ),
+            child: const Row(
+              children: [
+                SkeletonBox(width: 54, height: 54, borderRadius: 14),
+                SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      SkeletonBox(width: 150, height: 16),
+                      SizedBox(height: 8),
+                      SkeletonBox(width: double.infinity, height: 28),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+          const SkeletonBox(width: double.infinity, height: 48, borderRadius: 12),
           const SizedBox(height: 16),
           ...List.generate(
-            3,
+            4,
             (_) => Container(
-              margin: const EdgeInsets.only(bottom: 10),
+              margin: const EdgeInsets.only(bottom: 12),
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
                 color: Colors.white,
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(14),
                 border: Border.all(color: AppColors.border.withValues(alpha: 0.5)),
               ),
               child: const Row(
                 children: [
-                  SkeletonBox(width: 32, height: 32, borderRadius: 8),
+                  SkeletonBox(width: 36, height: 36, borderRadius: 10),
                   SizedBox(width: 14),
                   Expanded(child: SkeletonBox(width: double.infinity, height: 16)),
                   SizedBox(width: 14),

@@ -3,12 +3,11 @@ import 'package:flutter/services.dart';
 
 import '../../core/app_colors.dart';
 import '../../models/register_request.dart';
-import '../../models/user_model.dart';
 import '../../services/auth_service.dart';
 import '../../widgets/app_text_field.dart';
 import '../../widgets/primary_button.dart';
+import 'check_email_page.dart';
 import 'login_page.dart';
-import 'register_success_page.dart';
 
 class RegisterPage extends StatefulWidget {
   const RegisterPage({super.key});
@@ -46,9 +45,6 @@ class _RegisterPageState extends State<RegisterPage> {
     super.dispose();
   }
 
-  // ==========================================
-  // SUBMIT
-  // ==========================================
   Future<void> _submit() async {
     FocusScope.of(context).unfocus();
 
@@ -59,15 +55,17 @@ class _RegisterPageState extends State<RegisterPage> {
 
     setState(() => _isLoading = true);
 
+    final email = _emailController.text.trim().toLowerCase();
+    final password = _passwordController.text;
+
     final request = RegisterRequest(
       nama: _namaController.text.trim(),
       nik: _nikController.text.trim(),
       noHp: _noHpController.text.trim(),
-      jumlahAnggotaKeluarga:
-          int.tryParse(_anggotaController.text.trim()) ?? 1,
-      email: _emailController.text.trim().toLowerCase(),
+      jumlahAnggotaKeluarga: int.tryParse(_anggotaController.text.trim()) ?? 1,
+      email: email,
       alamat: _alamatController.text.trim(),
-      password: _passwordController.text,
+      password: password,
     );
 
     final result = await _authService.register(request.toJson());
@@ -76,14 +74,16 @@ class _RegisterPageState extends State<RegisterPage> {
     setState(() => _isLoading = false);
 
     if (result['success'] == true) {
-      final user = result['user'];
-      if (user is UserModel) {
-        debugPrint('Register sukses: ${user.username}');
-      }
+      _showSnackBar(
+        result['message'] ??
+            'Registrasi berhasil. Silakan konfirmasi email Anda.',
+        isError: false,
+      );
 
-      Navigator.of(context).pushAndRemoveUntil(
-        MaterialPageRoute(builder: (_) => const RegisterSuccessPage()),
-        (route) => false,
+      Navigator.of(context).pushReplacement(
+        MaterialPageRoute(
+          builder: (_) => CheckEmailPage(email: result['email'] ?? email),
+        ),
       );
     } else {
       _showSnackBar(result['message'] ?? 'Registrasi gagal', isError: true);
@@ -102,9 +102,6 @@ class _RegisterPageState extends State<RegisterPage> {
       );
   }
 
-  // ==========================================
-  // UI
-  // ==========================================
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -118,7 +115,6 @@ class _RegisterPageState extends State<RegisterPage> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // Tombol kembali
                 IconButton(
                   padding: EdgeInsets.zero,
                   alignment: Alignment.centerLeft,
@@ -130,7 +126,6 @@ class _RegisterPageState extends State<RegisterPage> {
                   onPressed: () => Navigator.of(context).maybePop(),
                 ),
 
-                // Header
                 Center(
                   child: Column(
                     children: [
@@ -175,7 +170,6 @@ class _RegisterPageState extends State<RegisterPage> {
                 ),
                 const SizedBox(height: 24),
 
-                // 1. Nama Lengkap
                 AppTextField(
                   label: 'Nama Lengkap',
                   hint: 'Masukkan nama anda...',
@@ -198,7 +192,6 @@ class _RegisterPageState extends State<RegisterPage> {
                 ),
                 const SizedBox(height: 14),
 
-                // 2. NIK + WhatsApp Aktif
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -251,7 +244,6 @@ class _RegisterPageState extends State<RegisterPage> {
                 ),
                 const SizedBox(height: 14),
 
-                // 3. Email + Anggota Keluarga
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -306,7 +298,6 @@ class _RegisterPageState extends State<RegisterPage> {
                 ),
                 const SizedBox(height: 14),
 
-                // 4. Alamat
                 AppTextField(
                   label: 'Alamat',
                   hint: 'Jl. Letjen Suprapto...',
@@ -325,7 +316,6 @@ class _RegisterPageState extends State<RegisterPage> {
                 ),
                 const SizedBox(height: 14),
 
-                // 5. Password + Konfirmasi Password
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -379,7 +369,6 @@ class _RegisterPageState extends State<RegisterPage> {
                 ),
                 const SizedBox(height: 28),
 
-                // Tombol Daftar
                 PrimaryButton(
                   text: 'Daftar',
                   isLoading: _isLoading,
@@ -387,7 +376,6 @@ class _RegisterPageState extends State<RegisterPage> {
                 ),
                 const SizedBox(height: 14),
 
-                // Link ke Login
                 Center(
                   child: Row(
                     mainAxisSize: MainAxisSize.min,

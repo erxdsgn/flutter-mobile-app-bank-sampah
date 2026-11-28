@@ -4,15 +4,21 @@ class AppColors {
   AppColors._();
 
   // ===== WARNA UTAMA (Diambil & Disesuaikan dari Logo) =====
-  static const Color primary = Color(0xFF46AE4B);      // Hijau daun utama (Header & tombol utama)
-  static const Color primaryDark = Color(0xFF1FA34F);  // Hijau daun pekat (Kartu saldo & kontras)
-  static const Color primaryLight = Color(0xFF6DC248); // Hijau daun cerah (Gradasi & highlight)
-  static const Color accent = Color(0xFFA3D945);       // Hijau kekuningan segar (Aksen & badge/ikon)
+  static const Color primary = Color(0xFF46AE4B);
+  static const Color primaryDark = Color(0xFF1FA34F);
+  static const Color primaryLight = Color(0xFF6DC248);
+  static const Color accent = Color(0xFFA3D945);
 
   // ===== BACKGROUND & SURFACE (Lembut di Mata) =====
-  static const Color surfaceTint = Color(0xFFF1F8E9);  // Hijau kekuningan sangat lembut (Banner & latar ikon)
-  static const Color primarySoft = Color(0xFFDCEDC8);  // Soft lime-green (Pill navigasi aktif)
-  static const Color surfaceGrey = Color(0xFFF7FAF5);  // Putih kehijauan bersih (Background halaman)
+  static const Color surfaceTint = Color(0xFFF1F8E9);
+  static const Color primarySoft = Color(0xFFDCEDC8);
+  static const Color surfaceGrey = Color(0xFFF7FAF5);
+
+  // ===== SURFACE PUTIH & OVERLAY =====
+  static const Color surfaceWhite = Color(0xFFFFFFFF);   
+  static const Color overlayDark = Color(0xFF000000);    
+  static const Color overlayScrim = Color(0xA6000000);   
+  static const Color overlayScrimSoft = Color(0x99000000); 
 
   // ===== BORDER & DIVIDER =====
   static const Color border = Color(0xFFDCE7D5);

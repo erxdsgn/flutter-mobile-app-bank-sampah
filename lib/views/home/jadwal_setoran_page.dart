@@ -1,10 +1,9 @@
-import 'package:device_calendar/device_calendar.dart';
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/material.dart';
-import 'package:timezone/data/latest.dart' as tz_data;
-import 'package:timezone/timezone.dart' as tz;
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/app_colors.dart';
+import '../../core/helpers/calendar_reminder_helper.dart';
 import '../../models/jadwal_setoran_model.dart';
 import '../../services/jadwal_setoran_service.dart';
 import '../../widgets/primary_app_bar.dart';
@@ -19,14 +18,18 @@ class JadwalSetoranPage extends StatefulWidget {
 }
 
 class _JadwalSetoranPageState extends State<JadwalSetoranPage> {
+  static const String _locationAddress =
+      'QPX5+PJG, Jl. Perumahan Taman Gading, Tumpengsari, Tegal Besar, Kec. Kaliwates, Kabupaten Jember, Jawa Timur 68131';
+  static const String _mapsUrl = 'https://maps.app.goo.gl/xEfjPGjskSLukPf78';
+  static const String _whatsappUrl = 'https://wa.me/6282141055878';
+
   final JadwalSetoranService _service = JadwalSetoranService();
-  final DeviceCalendarPlugin _calendarPlugin = DeviceCalendarPlugin();
 
   bool _isLoading = true;
   bool _isSavingReminder = false;
   String? _selectedSessionId;
 
-  // Menyimpan ID sesi yang sudah diaktifkan pengingatnya secara independen
+  /// SessionId yang punya pengingat aktif (dimuat & diverifikasi dari storage)
   final Set<String> _activeReminderSessionIds = {};
 
   List<JadwalSetoran> _monthlySessions = [];
@@ -34,8 +37,22 @@ class _JadwalSetoranPageState extends State<JadwalSetoranPage> {
   @override
   void initState() {
     super.initState();
-    tz_data.initializeTimeZones();
+    CalendarReminderHelper.ensureTimeZonesInitialized();
+    _loadReminderState();
     _fetchScheduleData();
+  }
+
+  /// Muat state pengingat + verifikasi event masih ada di kalender
+  /// (menangani kasus user hapus manual dari aplikasi Kalender HP).
+  Future<void> _loadReminderState() async {
+    final ids = await CalendarReminderHelper.verifyActiveReminders();
+    if (mounted) {
+      setState(() {
+        _activeReminderSessionIds
+          ..clear()
+          ..addAll(ids);
+      });
+    }
   }
 
   /// Mengambil data dari Backend Laravel & mengurutkan:
@@ -56,8 +73,9 @@ class _JadwalSetoranPageState extends State<JadwalSetoranPage> {
         setState(() {
           _monthlySessions = sortedData;
           _isLoading = false;
-          _selectedSessionId =
-              activeSessions.isNotEmpty ? activeSessions.first.id : null;
+          _selectedSessionId = activeSessions.isNotEmpty
+              ? activeSessions.first.id
+              : null;
         });
       }
     } catch (e) {
@@ -84,150 +102,76 @@ class _JadwalSetoranPageState extends State<JadwalSetoranPage> {
     );
   }
 
-  /// Menyimpan agenda 1-Klik secara langsung ke dalam Kalender HP (Background)
-  Future<void> _addToDeviceCalendarDirectly(JadwalSetoran session) async {
-    final isReminderActive = _activeReminderSessionIds.contains(session.id);
-
-    // Toggle matikan pengingat
-    if (isReminderActive) {
-      setState(() {
-        _activeReminderSessionIds.remove(session.id);
-      });
-
-      if (mounted) {
+  Future<void> _launchExternalUrl(String rawUrl, String errorMessage) async {
+    final uri = Uri.parse(rawUrl);
+    try {
+      final launched = await launchUrl(
+        uri,
+        mode: LaunchMode.externalApplication,
+      );
+      if (!launched && mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Pengingat setoran dibatalkan.'),
+          SnackBar(
+            content: Text(errorMessage),
             backgroundColor: AppColors.danger,
             behavior: SnackBarBehavior.floating,
           ),
         );
       }
-      return;
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(errorMessage),
+          backgroundColor: AppColors.danger,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
     }
+  }
+
+  /// Tambah / hapus pengingat ke Kalender HP untuk sesi tertentu.
+  Future<void> _addToDeviceCalendarDirectly(JadwalSetoran session) async {
+    final isReminderActive = _activeReminderSessionIds.contains(session.id);
 
     setState(() => _isSavingReminder = true);
 
     try {
-      // 1. Minta & validasi izin akses Kalender Perangkat
-      var permissionsGranted = await _calendarPlugin.hasPermissions();
-      if (!permissionsGranted.isSuccess || !(permissionsGranted.data ?? false)) {
-        permissionsGranted = await _calendarPlugin.requestPermissions();
-      }
+      final ReminderResult result;
 
-      if (!(permissionsGranted.data ?? false)) {
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Izin akses kalender ditolak.'),
-              backgroundColor: AppColors.danger,
-              behavior: SnackBarBehavior.floating,
-            ),
-          );
-        }
-        return;
-      }
-
-      // 2. Ambil daftar kalender di HP
-      final calendarsResult = await _calendarPlugin.retrieveCalendars();
-      if (!calendarsResult.isSuccess ||
-          calendarsResult.data == null ||
-          calendarsResult.data!.isEmpty) {
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text(
-                'Tidak ditemukan akun kalender aktif di HP Anda. Pastikan Google Calendar/akun HP sudah terhubung.',
-              ),
-              backgroundColor: AppColors.danger,
-              behavior: SnackBarBehavior.floating,
-            ),
-          );
-        }
-        return;
-      }
-
-      // Filter hanya kalender yang tidak read-only
-      final writableCalendars =
-          calendarsResult.data!.where((c) => c.isReadOnly == false).toList();
-
-      if (writableCalendars.isEmpty) {
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text(
-                'Tidak ada kalender yang dapat diubah (writable) pada perangkat ini.',
-              ),
-              backgroundColor: AppColors.danger,
-              behavior: SnackBarBehavior.floating,
-            ),
-          );
-        }
-        return;
-      }
-
-      final Calendar defaultCalendar = writableCalendars.firstWhere(
-        (c) => c.isDefault ?? false,
-        orElse: () => writableCalendars.first,
-      );
-
-      tz.Location location;
-      try {
-        location = tz.getLocation('Asia/Jakarta');
-      } catch (_) {
-        location = tz.local;
-      }
-
-      final startTZ = tz.TZDateTime.from(session.fullDate, location);
-      final endTZ = tz.TZDateTime.from(
-        session.fullDate.add(const Duration(hours: 4)),
-        location,
-      );
-
-      // 3. Buat dan simpan agenda secara otomatis tanpa membuka UI Kalender HP
-      final event = Event(
-        defaultCalendar.id,
-        title: 'Jadwal Setor Sampah - ${session.sessionTitle}',
-        description:
-            'Persiapkan sampah yang sudah dipilah sesuai kategori sebelum disetorkan ke Bank Sampah.',
-        location: session.wilayah ??
-            'Perumahan Taman Gading No.99, Kel. Sumber Sari, Kec. Kaliwates',
-        start: startTZ,
-        end: endTZ,
-      );
-
-      final createResult = await _calendarPlugin.createOrUpdateEvent(event);
-
-      if (createResult?.isSuccess == true && createResult?.data != null) {
-        setState(() {
-          _activeReminderSessionIds.add(session.id);
-        });
-
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(
-                'Pengingat (${session.dayNumber} ${session.monthYear}) berhasil disimpan ke Kalender HP!',
-              ),
-              backgroundColor: AppColors.primaryDark,
-              behavior: SnackBarBehavior.floating,
-            ),
-          );
+      if (isReminderActive) {
+        // ---- HAPUS ----
+        result = await CalendarReminderHelper.removeReminder(session.id);
+        if (result.success) {
+          setState(() => _activeReminderSessionIds.remove(session.id));
         }
       } else {
-        final errors =
-            createResult?.errors.map((e) => e.errorMessage).join(", ");
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(
-                'Gagal menyimpan ke kalender: ${errors?.isNotEmpty == true ? errors : "Terjadi kesalahan internal"}',
-              ),
-              backgroundColor: AppColors.danger,
-              behavior: SnackBarBehavior.floating,
-            ),
-          );
+        // ---- TAMBAH ----
+        result = await CalendarReminderHelper.addReminder(
+          sessionId: session.id,
+          title: 'Jadwal Setor Sampah - ${session.sessionTitle}',
+          description:
+              'Jendela setor ${session.timeRange}. '
+              'Pastikan sampah sudah dipilah sesuai kategori sebelum disetorkan.',
+          location: session.wilayah ?? _locationAddress,
+          start: session.fullDate,
+          timeRange: session.timeRange,
+        );
+        if (result.success) {
+          setState(() => _activeReminderSessionIds.add(session.id));
         }
+      }
+
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(result.message),
+            backgroundColor: result.success
+                ? AppColors.primaryDark
+                : AppColors.danger,
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
       }
     } catch (e) {
       if (mounted) {
@@ -240,9 +184,7 @@ class _JadwalSetoranPageState extends State<JadwalSetoranPage> {
         );
       }
     } finally {
-      if (mounted) {
-        setState(() => _isSavingReminder = false);
-      }
+      if (mounted) setState(() => _isSavingReminder = false);
     }
   }
 
@@ -258,6 +200,7 @@ class _JadwalSetoranPageState extends State<JadwalSetoranPage> {
         onRefresh: () async {
           setState(() => _isLoading = true);
           await _fetchScheduleData();
+          await _loadReminderState();
         },
         child: _isLoading
             ? SingleChildScrollView(
@@ -272,48 +215,48 @@ class _JadwalSetoranPageState extends State<JadwalSetoranPage> {
                 ),
               )
             : _monthlySessions.isEmpty
-                // KONDISI 1: Tidak ada jadwal aktif maupun riwayat -> Halaman kosong bersih
-                ? LayoutBuilder(
-                    builder: (context, constraints) {
-                      return SingleChildScrollView(
-                        physics: const AlwaysScrollableScrollPhysics(
-                          parent: BouncingScrollPhysics(),
-                        ),
-                        child: ConstrainedBox(
-                          constraints: BoxConstraints(
-                            minHeight: constraints.maxHeight,
-                          ),
-                          child: _buildEmptyPageState(),
-                        ),
-                      );
-                    },
-                  )
-                // KONDISI 2 & 3: Ada jadwal aktif, atau hanya tersisa riwayat
-                : SingleChildScrollView(
+            // KONDISI 1: Tidak ada jadwal aktif maupun riwayat -> Halaman kosong bersih
+            ? LayoutBuilder(
+                builder: (context, constraints) {
+                  return SingleChildScrollView(
                     physics: const AlwaysScrollableScrollPhysics(
                       parent: BouncingScrollPhysics(),
                     ),
-                    padding: const EdgeInsets.fromLTRB(18, 18, 18, 28),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        if (activeSession != null)
-                          _buildHeroScheduleCard(activeSession)
-                        else
-                          _buildNoUpcomingBanner(),
-                        const SizedBox(height: 16),
-
-                        // Daftar Jadwal / Riwayat Bulan Ini
-                        _buildMonthlyScheduleSection(
-                          isHistoryOnly: activeSession == null,
-                        ),
-                        const SizedBox(height: 16),
-
-                        // Kartu Lokasi Penimbangan
-                        _buildLocationCard(),
-                      ],
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(
+                        minHeight: constraints.maxHeight,
+                      ),
+                      child: _buildEmptyPageState(),
                     ),
-                  ),
+                  );
+                },
+              )
+            // KONDISI 2 & 3: Ada jadwal aktif, atau hanya tersisa riwayat
+            : SingleChildScrollView(
+                physics: const AlwaysScrollableScrollPhysics(
+                  parent: BouncingScrollPhysics(),
+                ),
+                padding: const EdgeInsets.fromLTRB(18, 18, 18, 28),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (activeSession != null)
+                      _buildHeroScheduleCard(activeSession)
+                    else
+                      _buildNoUpcomingBanner(),
+                    const SizedBox(height: 16),
+
+                    // Daftar Jadwal / Riwayat Bulan Ini
+                    _buildMonthlyScheduleSection(
+                      isHistoryOnly: activeSession == null,
+                    ),
+                    const SizedBox(height: 16),
+
+                    // Kartu Lokasi Penimbangan
+                    _buildLocationCard(),
+                  ],
+                ),
+              ),
       ),
     );
   }
@@ -529,10 +472,7 @@ class _JadwalSetoranPageState extends State<JadwalSetoranPage> {
                 gradient: LinearGradient(
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
-                  colors: [
-                    AppColors.primaryDark,
-                    AppColors.primary,
-                  ],
+                  colors: [AppColors.primaryDark, AppColors.primary],
                 ),
               ),
               child: Stack(
@@ -672,8 +612,9 @@ class _JadwalSetoranPageState extends State<JadwalSetoranPage> {
                             children: [
                               Container(
                                 width: double.infinity,
-                                padding:
-                                    const EdgeInsets.symmetric(vertical: 4.5),
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 4.5,
+                                ),
                                 decoration: const BoxDecoration(
                                   color: AppColors.primarySoft,
                                   borderRadius: BorderRadius.only(
@@ -794,8 +735,9 @@ class _JadwalSetoranPageState extends State<JadwalSetoranPage> {
 
                   // Tombol Pengingat
                   PrimaryButton(
-                    text:
-                        isReminderActive ? 'Hapus Pengingat' : 'Ingatkan Saya',
+                    text: isReminderActive
+                        ? 'Hapus Pengingat'
+                        : 'Ingatkan Saya',
                     isLoading: _isSavingReminder,
                     isOutlined: isReminderActive,
                     icon: isReminderActive
@@ -964,16 +906,14 @@ class _JadwalSetoranPageState extends State<JadwalSetoranPage> {
                     decoration: BoxDecoration(
                       color: isCompleted
                           ? AppColors.surfaceGrey.withValues(alpha: 0.7)
-                          : (isSelected
-                              ? AppColors.surfaceTint
-                              : Colors.white),
+                          : (isSelected ? AppColors.surfaceTint : Colors.white),
                       borderRadius: BorderRadius.circular(14),
                       border: Border.all(
                         color: isCompleted
                             ? AppColors.border.withValues(alpha: 0.7)
                             : (isSelected
-                                ? AppColors.primary
-                                : AppColors.border),
+                                  ? AppColors.primary
+                                  : AppColors.border),
                         width: isSelected && !isCompleted ? 1.5 : 1,
                       ),
                     ),
@@ -987,8 +927,8 @@ class _JadwalSetoranPageState extends State<JadwalSetoranPage> {
                             color: isCompleted
                                 ? AppColors.neutralLight
                                 : (isSelected
-                                    ? AppColors.primary
-                                    : AppColors.primarySoft),
+                                      ? AppColors.primary
+                                      : AppColors.primarySoft),
                             borderRadius: BorderRadius.circular(12),
                           ),
                           child: Column(
@@ -1003,16 +943,16 @@ class _JadwalSetoranPageState extends State<JadwalSetoranPage> {
                                   color: isCompleted
                                       ? AppColors.subtitle
                                       : (isSelected
-                                          ? Colors.white
-                                          : AppColors.primaryDark),
+                                            ? Colors.white
+                                            : AppColors.primaryDark),
                                 ),
                               ),
                               const SizedBox(height: 2),
                               Text(
                                 session.dayName.length >= 3
                                     ? session.dayName
-                                        .substring(0, 3)
-                                        .toUpperCase()
+                                          .substring(0, 3)
+                                          .toUpperCase()
                                     : session.dayName.toUpperCase(),
                                 style: TextStyle(
                                   fontSize: 9.5,
@@ -1020,8 +960,10 @@ class _JadwalSetoranPageState extends State<JadwalSetoranPage> {
                                   color: isCompleted
                                       ? AppColors.subtitle
                                       : (isSelected
-                                          ? Colors.white.withValues(alpha: 0.9)
-                                          : AppColors.primaryDark),
+                                            ? Colors.white.withValues(
+                                                alpha: 0.9,
+                                              )
+                                            : AppColors.primaryDark),
                                 ),
                               ),
                             ],
@@ -1198,7 +1140,7 @@ class _JadwalSetoranPageState extends State<JadwalSetoranPage> {
                     ),
                     SizedBox(height: 3),
                     Text(
-                      'Perumahan Taman Gading No.99, Kel. Sumber Sari, Kec. Kaliwates',
+                      _locationAddress,
                       style: TextStyle(
                         fontSize: 12,
                         color: AppColors.subtitle,
@@ -1215,13 +1157,10 @@ class _JadwalSetoranPageState extends State<JadwalSetoranPage> {
             children: [
               Expanded(
                 child: OutlinedButton.icon(
-                  onPressed: () {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text('Membuka rute lokasi di Peta...'),
-                      ),
-                    );
-                  },
+                  onPressed: () => _launchExternalUrl(
+                    _mapsUrl,
+                    'Tidak bisa membuka tautan peta',
+                  ),
                   icon: const Icon(
                     FluentIcons.map_24_regular,
                     size: 16,
@@ -1247,20 +1186,17 @@ class _JadwalSetoranPageState extends State<JadwalSetoranPage> {
               const SizedBox(width: 10),
               Expanded(
                 child: ElevatedButton.icon(
-                  onPressed: () {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text('Menghubungi PJ via WhatsApp...'),
-                      ),
-                    );
-                  },
+                  onPressed: () => _launchExternalUrl(
+                    _whatsappUrl,
+                    'Tidak bisa membuka WhatsApp',
+                  ),
                   icon: const Icon(
                     FluentIcons.chat_24_regular,
                     size: 16,
                     color: AppColors.primaryDark,
                   ),
                   label: const Text(
-                    'Hubungi PJ',
+                    'WhatsApp',
                     style: TextStyle(
                       fontSize: 12.5,
                       fontWeight: FontWeight.w700,

@@ -19,7 +19,9 @@ import 'change_password_page.dart';
 import 'personal_info_page.dart';
 
 class ProfilePage extends StatefulWidget {
-  const ProfilePage({super.key});
+  final VoidCallback? onBackToHome;
+
+  const ProfilePage({super.key, this.onBackToHome});
 
   @override
   State<ProfilePage> createState() => _ProfilePageState();
@@ -35,6 +37,14 @@ class _ProfilePageState extends State<ProfilePage> {
   void initState() {
     super.initState();
     _loadProfileData();
+  }
+
+  void _handleBackToHome() {
+    if (widget.onBackToHome != null) {
+      widget.onBackToHome!();
+    } else if (Navigator.of(context).canPop()) {
+      Navigator.of(context).pop();
+    }
   }
 
   Future<void> _loadProfileData() async {
@@ -299,134 +309,144 @@ class _ProfilePageState extends State<ProfilePage> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: AppColors.surfaceGrey, // Background lebih lembut
-      appBar: const PrimaryAppBar(
-        title: "Profile",
-        automaticallyImplyLeading: false,
-      ),
-      body: _isLoading
-          ? _buildSkeleton()
-          : SingleChildScrollView(
-              child: Column(
-                children: [
-                  _buildHeader(),
-                  const SizedBox(height: 16),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 20),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        _buildSectionTitle("Akun"),
-                        _MenuCard(
-                          icon: Icons.person_outline,
-                          title: "Informasi Pribadi",
-                          onTap: () async {
-                            final result = await Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (_) => const PersonalInfoPage(),
-                              ),
-                            );
-                            if (result == true) {
-                              _loadProfileData();
-                            }
-                          },
-                        ),
-                        _MenuCard(
-                          icon: Icons.account_balance_outlined,
-                          title: "Rekening Bank & E-Wallet",
-                          onTap: () async {
-                            final result = await Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (_) => const BankAccountPage(),
-                              ),
-                            );
-                            if (result == true) {
-                              _loadProfileData();
-                            }
-                          },
-                        ),
-                        _MenuCard(
-                          icon: Icons.lock_outline,
-                          title: "Password",
-                          onTap: () {
-                            Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (_) => const ChangePasswordPage(),
-                              ),
-                            );
-                          },
-                        ),
-                        _MenuCard(
-                          icon: Icons.notifications_none,
-                          title: "Notifikasi",
-                          trailing: Switch(
-                            value: _notifikasiAktif,
-                            onChanged: _toggleNotifikasi,
-                            activeColor: Colors.white,
-                            activeTrackColor: AppColors.primary,
-                            inactiveThumbColor: Colors.white,
-                            inactiveTrackColor: AppColors.border,
-                            trackOutlineColor: WidgetStateProperty.resolveWith((
-                              states,
-                            ) {
-                              if (states.contains(WidgetState.selected)) {
-                                return AppColors.primary;
+    final shouldInterceptBack = widget.onBackToHome != null;
+
+    return PopScope(
+      canPop: !shouldInterceptBack,
+      onPopInvokedWithResult: (didPop, result) {
+        if (!didPop && shouldInterceptBack) {
+          _handleBackToHome();
+        }
+      },
+      child: Scaffold(
+        backgroundColor: AppColors.surfaceGrey,
+        appBar: const PrimaryAppBar(
+          title: "Profile",
+          automaticallyImplyLeading: false,
+        ),
+        body: _isLoading
+            ? _buildSkeleton()
+            : SingleChildScrollView(
+                child: Column(
+                  children: [
+                    _buildHeader(),
+                    const SizedBox(height: 16),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 20),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          _buildSectionTitle("Akun"),
+                          _MenuCard(
+                            icon: Icons.person_outline,
+                            title: "Informasi Pribadi",
+                            onTap: () async {
+                              final result = await Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (_) => const PersonalInfoPage(),
+                                ),
+                              );
+                              if (result == true) {
+                                _loadProfileData();
                               }
-                              return AppColors.border;
-                            }),
+                            },
                           ),
-                          onTap: () {
-                            _toggleNotifikasi(!_notifikasiAktif);
-                          },
-                        ),
-                        const SizedBox(height: 20),
-                        _buildSectionTitle("Preferensi"),
-                        _MenuCard(
-                          icon: FluentIcons.info_24_regular,
-                          title: "Tentang Kami",
-                          onTap: () {
-                            Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (_) => const AboutPage(),
-                              ),
-                            );
-                          },
-                        ),
-                        _MenuCard(
-                          icon: FluentIcons.question_circle_24_regular,
-                          title: "Bantuan",
-                          onTap: () {
-                            Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (_) => const PusatBantuanPage(),
-                              ),
-                            );
-                          },
-                        ),
-                        const SizedBox(height: 12),
-                        _MenuCard(
-                          icon: Icons.logout,
-                          title: "Keluar",
-                          titleColor: AppColors.danger,
-                          iconColor: AppColors.danger,
-                          iconBgColor: AppColors.danger.withValues(alpha: 0.08),
-                          onTap: () {
-                            _showLogoutDialog(context);
-                          },
-                        ),
-                        const SizedBox(height: 40),
-                      ],
+                          _MenuCard(
+                            icon: Icons.account_balance_outlined,
+                            title: "Rekening Bank & E-Wallet",
+                            onTap: () async {
+                              final result = await Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (_) => const BankAccountPage(),
+                                ),
+                              );
+                              if (result == true) {
+                                _loadProfileData();
+                              }
+                            },
+                          ),
+                          _MenuCard(
+                            icon: Icons.lock_outline,
+                            title: "Password",
+                            onTap: () {
+                              Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (_) => const ChangePasswordPage(),
+                                ),
+                              );
+                            },
+                          ),
+                          _MenuCard(
+                            icon: Icons.notifications_none,
+                            title: "Notifikasi",
+                            trailing: Switch(
+                              value: _notifikasiAktif,
+                              onChanged: _toggleNotifikasi,
+                              activeColor: Colors.white,
+                              activeTrackColor: AppColors.primary,
+                              inactiveThumbColor: Colors.white,
+                              inactiveTrackColor: AppColors.border,
+                              trackOutlineColor:
+                                  WidgetStateProperty.resolveWith((states) {
+                                if (states.contains(WidgetState.selected)) {
+                                  return AppColors.primary;
+                                }
+                                return AppColors.border;
+                              }),
+                            ),
+                            onTap: () {
+                              _toggleNotifikasi(!_notifikasiAktif);
+                            },
+                          ),
+                          const SizedBox(height: 20),
+                          _buildSectionTitle("Preferensi"),
+                          _MenuCard(
+                            icon: FluentIcons.info_24_regular,
+                            title: "Tentang Kami",
+                            onTap: () {
+                              Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (_) => const AboutPage(),
+                                ),
+                              );
+                            },
+                          ),
+                          _MenuCard(
+                            icon: FluentIcons.question_circle_24_regular,
+                            title: "Bantuan",
+                            onTap: () {
+                              Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (_) => const PusatBantuanPage(),
+                                ),
+                              );
+                            },
+                          ),
+                          const SizedBox(height: 12),
+                          _MenuCard(
+                            icon: Icons.logout,
+                            title: "Keluar",
+                            titleColor: AppColors.danger,
+                            iconColor: AppColors.danger,
+                            iconBgColor:
+                                AppColors.danger.withValues(alpha: 0.08),
+                            onTap: () {
+                              _showLogoutDialog(context);
+                            },
+                          ),
+                          const SizedBox(height: 40),
+                        ],
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ),
+      ),
     );
   }
 
@@ -440,7 +460,7 @@ class _ProfilePageState extends State<ProfilePage> {
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
           colors: [
-            AppColors.primary, // Disamakan dengan warna AppBar agar tidak ada garis batas
+            AppColors.primary,
             AppColors.primaryDark,
           ],
         ),
@@ -450,9 +470,8 @@ class _ProfilePageState extends State<ProfilePage> {
         ),
       ),
       child: Stack(
-        alignment: Alignment.center, // Penting agar isi Stack ke tengah
+        alignment: Alignment.center,
         children: [
-          // Dekorasi lingkaran lembut
           Positioned(
             top: -40,
             right: -20,
@@ -477,7 +496,6 @@ class _ProfilePageState extends State<ProfilePage> {
               ),
             ),
           ),
-          // KUNCI PERBAIKAN: Gunakan SizedBox agar lebarnya penuh dan konten ke tengah
           SizedBox(
             width: double.infinity,
             child: Padding(
@@ -712,7 +730,6 @@ class _ProfilePageState extends State<ProfilePage> {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(16),
-        // Shadow ditebalkan sedikit agar card lebih menonjol dari background
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.06),
