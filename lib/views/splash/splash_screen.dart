@@ -185,32 +185,37 @@ class _GemiSplashScreenState extends State<GemiSplashScreen>
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.center,
                           children: [
-                            Row(
-                              mainAxisSize: MainAxisSize.min,
-                              crossAxisAlignment: CrossAxisAlignment.baseline,
-                              textBaseline: TextBaseline.alphabetic,
-                              children: [
-                                const Text(
-                                  'Gemi',
-                                  style: TextStyle(
-                                    fontSize: 38,
-                                    fontWeight: FontWeight.w800,
-                                    color: forestDark,
-                                    letterSpacing: -0.8,
-                                  ),
+                            Center(
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  crossAxisAlignment: CrossAxisAlignment.baseline,
+                                  textBaseline: TextBaseline.alphabetic,
+                                  children: [
+                                    const Text(
+                                      'Gemi',
+                                      style: TextStyle(
+                                        fontSize: 38,
+                                        fontWeight: FontWeight.w800,
+                                        color: forestDark,
+                                        letterSpacing: -0.8,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 3),
+                                    Container(
+                                      width: 8,
+                                      height: 8,
+                                      decoration: const BoxDecoration(
+                                        color: limeAccent,
+                                        shape: BoxShape.circle,
+                                      ),
+                                    ),
+                                  ],
                                 ),
-                                const SizedBox(width: 3),
-                                Container(
-                                  width: 8,
-                                  height: 8,
-                                  decoration: const BoxDecoration(
-                                    color: limeAccent,
-                                    shape: BoxShape.circle,
-                                  ),
-                                ),
-                              ],
+                              ),
                             ),
-                            const SizedBox(height: 6),
+                                                        const SizedBox(height: 6),
                             const Text(
                               'Bank Sampah Digital',
                               textAlign: TextAlign.center,

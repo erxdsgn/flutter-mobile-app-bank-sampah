@@ -1,8 +1,11 @@
 import 'package:firebase_core/firebase_core.dart';
+import 'firebase_options.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart'; // [FIX]
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
 
 import 'core/app_colors.dart';
 import 'views/main/main_navigation.dart';
@@ -63,8 +66,15 @@ Future<void> _initLocalNotifications() async {
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await Firebase.initializeApp();
-  await _initLocalNotifications(); // [FIX]
+
+  await Firebase.initializeApp(
+    options: DefaultFirebaseOptions.currentPlatform,
+  );
+
+  if (!kIsWeb) {
+    await _initLocalNotifications(); 
+  }
+
   await initializeDateFormatting('id_ID', null);
 
   runApp(const MyApp());
